@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bouquets · Ankesh</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050505; overflow: hidden; }
+  #stage { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block;
+           touch-action: manipulation; transition: opacity 450ms ease; }
+  #stage.faded { opacity: 0; }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; color: #828282;
+            font: 15px Consolas, "Courier New", monospace; pointer-events: none; }
+  #status[hidden] { display: none; }
+  button { font: 14px/1 Consolas, "Courier New", monospace; color: #bebebe; background: #0009;
+           border: 1px solid #333; border-radius: 999px; padding: 10px 14px; cursor: pointer; }
+  button:hover { border-color: #666; color: #e6e6e6; }
+  button:focus-visible { outline: 2px solid #78deff; outline-offset: 2px; }
+  #fullscreen { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+                border-radius: 6px; }
+  :fullscreen #fullscreen { opacity: 0.25; }
+  #picker { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom));
+            display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
+            width: max-content; max-width: calc(100vw - 24px); }
+  #picker span { width: 100%; text-align: center; color: #828282; font: 12px Consolas, "Courier New", monospace;
+                 letter-spacing: 0.08em; text-transform: uppercase; }
+  #picker button[aria-pressed="true"] { color: #fff; border-color: #78deff; background: #0b1d26cc; }
+  @media (prefers-reduced-motion: reduce) { #stage { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Rotating flower bouquet with a blue butterfly, drawn in code characters"></canvas>
+<div id="status" role="status">growing the bouquet…</div>
+<button id="fullscreen" type="button" title="Fullscreen (F)">⛶ Fullscreen</button>
+<nav id="picker" aria-label="Select your bouquet"><span>Select your bouquet</span></nav>
+<script src="layout.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
