@@ -21,7 +21,10 @@ const CAMERA_TILT = 30.0, CAMERA_DISTANCE = 17.0, VIEW_WIDTH = 6.7, CENTER_HEIGH
 const FIT_WIDTH = 7.2;      // web: world units kept visible across (a bit over VIEW_WIDTH so phones never clip the wrap)
 const VIEW_HEIGHT = 9.6;    // web: world units kept visible vertically, so wide screens fit the whole bouquet
 
-const CHAR_SIZE = 10, LINE_HEIGHT = 0.95, CELL_FILL = 0.56, BRIGHTNESS = 1.22, OUTLINE = 0.55, PREVIEW_DETAIL = 0.45;
+// web: 7px cells (Python 10px) so flowers stay readable when the camera is far; DENSITY draws more of the
+// close-up geometry at that distance so the smaller cells stay filled.
+const CELL_SCALE = 0.7, DENSITY = 1 / (CELL_SCALE * CELL_SCALE);
+const CHAR_SIZE = 10 * CELL_SCALE, LINE_HEIGHT = 0.95, CELL_FILL = 0.56, BRIGHTNESS = 1.22, OUTLINE = 0.55, PREVIEW_DETAIL = 0.45;
 const CELL_REF = 6;         // glyph width (px) of the 10px font on the 1080px canvas: fixes point density
 const MAX_PIXELS = 2.2e6;   // web: render budget, high-dpi / huge screens render smaller and upscale
 const FADE_MS = 450;        // web: bouquet switch fade (matches the CSS transition)
@@ -358,7 +361,7 @@ function arrange(bouquet, rng) {
   for (const s of clear) if (!near(s, fill, bouquet.fillGap)) fill.push(s);
   const breath = [];
   if (bouquet.breath) {
-    const fillers = bouquet.fill.kind === "none" ? [] : fill;
+    const fillers = bouquet.fill.kind === "roses" || bouquet.fill.kind === "daisies" ? fill : [];
     const gap = bouquet.breathGap ?? 0.17;
     for (const s of clear) if (!near(s, fillers, bouquet.fillGap * 0.62) && !near(s, breath, gap)) breath.push(s);
   }
@@ -492,22 +495,35 @@ function buildLeaves(points, rng, spacing, fillDirs, heroDirs, hole = 0.20) {
     let side = unit(cross(axis, [0, 1, 0]));
     const jitter = rng.uniform(-0.5, 0.5), bend = cross(axis, side);
     side = unit([side[0] + jitter * bend[0], side[1] + jitter * bend[1], side[2] + jitter * bend[2]]);
-    const back = cross(side, axis);
     const length = rng.uniform(0.95, 1.25), width = rng.uniform(0.13, 0.19);
-    const ns = Math.max(8, trunc(length / spacing)), nv = Math.max(5, trunc(2 * width / spacing));
-    const S = linspace(0, 1, ns), V = linspace(-1, 1, nv);
-    const toneShift = rng.uniform(-0.1, 0.1);
-    const pos = new Float32Array(ns * nv * 3), col = new Float32Array(ns * nv * 3);
-    for (let i = 0; i < ns; i++) for (let j = 0; j < nv; j++) {
-      const s = S[i], v = V[j], o = (i * nv + j) * 3;
-      const w = width * Math.max(Math.sin(Math.PI * s ** 0.8), 0) ** 0.8;
-      const along = 1.45 + length * s, across = w * v, lift = 0.22 * s * s + 0.05 * Math.abs(v);
-      for (let a = 0; a < 3; a++) pos[o + a] = DOME[a] + axis[a] * along + side[a] * across + back[a] * lift;
-      const tone = clip01(0.35 + 0.45 * s - 0.35 * Math.exp(-((v / 0.22) ** 2)) + toneShift);
-      col.set(mix(LEAF_DARK, LEAF_LIGHT, tone), o);
-    }
-    points.add(pos, sheetNormals(pos, ns, nv), col, LEAF_M, spreadOrder(ns, nv));
-    points.close();
+    leafBlade(points, axis, side, length, width, rng.uniform(-0.1, 0.1), spacing, 1.45, 0.22);
+  }
+}
+
+// One pointed leaf from the dome outwards along axis; curl bends it back away from the bouquet.
+function leafBlade(points, axis, side, length, width, toneShift, spacing, start, curl) {
+  const back = cross(side, axis);
+  const ns = Math.max(8, trunc(length / spacing)), nv = Math.max(5, trunc(2 * width / spacing));
+  const S = linspace(0, 1, ns), V = linspace(-1, 1, nv);
+  const pos = new Float32Array(ns * nv * 3), col = new Float32Array(ns * nv * 3);
+  for (let i = 0; i < ns; i++) for (let j = 0; j < nv; j++) {
+    const s = S[i], v = V[j], o = (i * nv + j) * 3;
+    const w = width * Math.max(Math.sin(Math.PI * s ** 0.8), 0) ** 0.8;
+    const along = start + length * s, across = w * v, lift = curl * s * s + 0.05 * Math.abs(v);
+    for (let a = 0; a < 3; a++) pos[o + a] = DOME[a] + axis[a] * along + side[a] * across + back[a] * lift;
+    const tone = clip01(0.35 + 0.45 * s - 0.35 * Math.exp(-((v / 0.22) ** 2)) + toneShift);
+    col.set(mix(LEAF_DARK, LEAF_LIGHT, tone), o);
+  }
+  points.add(pos, sheetNormals(pos, ns, nv), col, LEAF_M, spreadOrder(ns, nv));
+  points.close();
+}
+
+// Tulip-style leaves: long narrow blades pushing up between the flower heads.
+function buildBlades(points, rng, spacing, dirs) {
+  for (const axis of dirs) {
+    const side = unit(cross(axis, [rng.uniform(-1, 1), 1, rng.uniform(-1, 1)]));
+    leafBlade(points, axis, side, rng.uniform(0.80, 1.10), rng.uniform(0.07, 0.10), rng.uniform(0.0, 0.25),
+      spacing, 1.50, rng.uniform(0.05, 0.14));
   }
 }
 
@@ -703,17 +719,15 @@ const DAISY = {
 };
 
 const TULIP = {
-  material: TULIP_M, petals: 6, length: 0.72, widths: [0.30, 0.28], freckles: [0, 0], dew: 1,
-  shapePow: 1.45, base: 0.05, rise: 1.92, sizes: [0.92, 1.08],
+  // egg-shaped heads: petals flare from the base, then curve back in at the tip (like the reference photo)
+  material: TULIP_M, petals: 6, length: 0.56, widths: [0.27, 0.25], freckles: [0, 0], dew: 1,
+  shapePow: 1.5, base: 0.05, rise: 1.92, sizes: [0.90, 1.10], coarser: 1.6,
   palette: [
-    petalPaint([120, 10, 20], [226, 36, 44], [246, 80, 84], 10),     // red
-    petalPaint([150, 50, 90], [246, 120, 170], [255, 182, 212], 10), // pink
-    petalPaint([170, 120, 10], [250, 210, 40], [255, 236, 120], 10), // yellow
-    petalPaint([60, 20, 90], [140, 70, 190], [198, 142, 238], 10),   // purple
-    petalPaint([200, 210, 170], [250, 248, 240], [255, 255, 255], 10), // white
+    petalPaint([190, 206, 160], [248, 248, 242], [255, 255, 255], 10), // white
+    petalPaint([70, 8, 40], [150, 18, 82], [196, 52, 124], 10),         // deep magenta-purple
   ],
   center: "disc", disc: { radius: 0.07, dome: 0.05, inner: [40, 30, 30], outer: [86, 64, 40], material: STAMEN_M },
-  closed: [6, 2, -2, -6, -10, -12], opened: [[12, 18, 24, 28, 30, 30], [16, 22, 28, 33, 36, 38]],
+  closed: [14, 8, 2, -4, -8, -12], opened: [[30, 26, 16, 6, -4, -14], [34, 30, 20, 10, 0, -10]],
 };
 const ORCHID = {
   material: ORCHID_M, petals: 6, length: 0.60, widths: [0.33, 0.15], freckles: [0, 0], dew: 1,
@@ -754,6 +768,7 @@ function discGeometry(disc, spacing) {
 class Hero {
   constructor(spec, axes, spacing, rng) {
     this.spec = spec;
+    spacing *= spec.coarser ?? 1;   // bouquets with many heads use fewer points per head
     this.count = axes.length;
     this.frames = axes.map((a) => flowerFrame(a, rng.uniform(0, TAU)));
     this.origins = axes.map((a) => [DOME[0] + a[0] * spec.rise, DOME[1] + a[1] * spec.rise, DOME[2] + a[2] * spec.rise]);
@@ -882,7 +897,9 @@ class Hero {
   // Petal colouring: one function, or a palette cycled per flower (mixed tulips, orchids).
   paint(flower) {
     const p = this.spec.palette;
-    return p ? p[flower % p.length] : this.spec.color;
+    if (!p) return this.spec.color;
+    const hash = Math.abs(Math.sin(flower * 12.9898 + 4.1) * 43758.5453) % 1;   // scattered, not striped by ring
+    return p[Math.floor(hash * p.length)];
   }
 
   part(flower, k, n, material, order) {
@@ -1042,10 +1059,11 @@ const BOUQUETS = {
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
   },
   tulips: {
-    label: "Tulips", title: "Mixed tulips", hero: TULIP, seed: 31,
-    rings: [[1, 0, 0], [6, 28, 0], [11, 55, 16], [13, 82, 0]], heroClear: 0.22, fillGap: 0.40, breath: true, breathGap: 0.36,
-    fill: { kind: "none" },
-    paper: [[232, 238, 216], [88, 108, 70], [250, 252, 240]], ribbon: [[255, 222, 232], [170, 100, 120]],
+    label: "Tulips", title: "White & purple tulips", hero: TULIP, seed: 31,
+    rings: [[1, 0, 0], [6, 17, 0], [11, 34, 12], [15, 51, 0], [18, 68, 9], [19, 85, 0]],
+    heroClear: 0.11, fillGap: 0.16, breath: false,
+    fill: { kind: "blades" },
+    paper: [[214, 178, 128], [110, 78, 44], [236, 214, 176]], ribbon: [[255, 255, 255], [170, 170, 182]],
   },
   orchids: {
     label: "Orchids", title: "Orchids", hero: ORCHID, seed: 41,
@@ -1079,13 +1097,16 @@ class Scene {
     const points = new Points();
     buildPaper(points, spacing * PAPER_GRAIN, ...bouquet.paper);
     buildRibbon(points, coarse / 1.5, ...bouquet.ribbon);
-    buildLeaves(points, rng, spacing, place.fill, place.heroes, bouquet.fill.kind === "none" ? 0 : 0.20);
+    const solidDome = bouquet.fill.kind === "none" || bouquet.fill.kind === "blades";
+    buildLeaves(points, rng, spacing, place.fill, place.heroes, solidDome ? 0 : 0.20);
     if (bouquet.fill.kind === "roses") {
       const kept = roseVisibility(spacing * 1.1), [first, second] = bouquet.fill.palettes;
       for (const axis of place.fill) {
         const [light, dark] = rng.random() < bouquet.fill.ratio ? second : first;
         buildRose(points, axis, light, dark, rng.uniform(0, TAU), spacing * 1.1, place.heroes, kept);
       }
+    } else if (bouquet.fill.kind === "blades") {
+      buildBlades(points, new Rng(bouquet.seed + 3), spacing * 1.3, place.fill);
     } else if (bouquet.fill.kind === "daisies") {
       new Hero(bouquet.fill.flower, place.fill, spacing * 1.1, new Rng(bouquet.seed + 3)).bake(points);
     }
@@ -1160,7 +1181,7 @@ class Scene {
     this.k = unitPx * VIEW_WIDTH / WIDTH;
     this.cx = width / 2; this.cy = usable / 2;
     this.focal = unitPx * CAMERA_DISTANCE;
-    const size = Math.max(8, Math.round(CHAR_SIZE * this.k));
+    const size = Math.max(6, Math.round(CHAR_SIZE * this.k));
     ctx.font = `bold ${size}px ${FONT}`;
     this.cellW = Math.max(1, Math.round(ctx.measureText("0").width));
     this.cellH = Math.max(1, Math.round(size * LINE_HEIGHT));
@@ -1256,7 +1277,7 @@ class Scene {
 
   select(zoom, pan0, pan1, forming) {
     const T = this.T, cc = this.chunkCenter, ax = this.chunkAxis, out = this.ranges;
-    const base = 0.85 * this.detail * (zoom / CLOSEUP_ZOOM) ** 2;
+    const base = 0.85 * DENSITY * this.detail * (zoom / CLOSEUP_ZOOM) ** 2;
     const share = Math.min(1, base), paperShare = Math.min(1, base * PAPER_GRAIN ** 2);
     let n = 0;
     for (let c = 0; c < this.nChunks; c++) {
