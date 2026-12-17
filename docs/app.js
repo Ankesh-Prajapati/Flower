@@ -62,7 +62,7 @@ const KEY_LIGHT = unit([-0.50, 0.68, 0.54]);
 const RIM_LIGHT = unit([0.80, 0.35, 0.10]);
 //               none lily stam rose leaf papr ribn wing dew  brth disc sun  daisy blsm tulp orch
 const SHINE   = [0, 0.13, 0.25, 0.04, 0.12, 0.10, 0.38, 0.30, 0.20, 0.10, 0.05, 0.08, 0.12, 0.15, 0.14, 0.16];
-const AMBIENT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.36, 0.56, 0.44, 0.52, 0.56];
+const AMBIENT = [0, 0.50, 0.54, 0.42, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.36, 0.56, 0.44, 0.42, 0.44];
 const STEPS = 320;
 
 /* ---------------- math helpers ---------------- */
@@ -404,7 +404,12 @@ function buildRose(points, axis, light, dark, spin, spacing, heroDirs, kept) {
   const F = flowerFrame(axis, spin);
   const origin = [DOME[0] + axis[0] * 1.6, DOME[1] + axis[1] * 1.6, DOME[2] + axis[2] * 1.6];
   const petals = 17, coverLo = Math.cos(0.50), coverHi = Math.cos(0.18);
+  // web: each rose its own size, each petal its own shade, edges rolled slightly darker (hashed from
+  // the spin, so no random values are consumed and the layout stays the Python one)
+  const hash = (x) => Math.abs(Math.sin(x * 12.9898 + spin * 78.233) * 43758.5453) % 1;
+  const grow = 0.90 + 0.20 * hash(1.7);
   for (let k = 0; k < petals; k++) {
+    const shade = 0.86 + 0.16 * hash(k + 3.1);
     const q = k / (petals - 1);
     const reach = ROSE_SIZE * (0.95 + 0.22 * q), span = 1.35 - 0.50 * q;
     const ns = Math.max(6, trunc(0.75 * reach / spacing));
@@ -420,13 +425,14 @@ function buildRose(points, axis, light, dark, spin, spacing, heroDirs, kept) {
       const height = reach * s * edge * cl * (1 - 0.12 * q) - 0.09 * curl + 0.06 * (1 - q);
       const angle = GOLDEN * k + u * span;
       const lx = radius * Math.cos(angle), ly = height, lz = radius * Math.sin(angle);
-      for (let a = 0; a < 3; a++) pos[o + a] = origin[a] + lx * F[a] + ly * F[3 + a] + lz * F[6 + a];
+      for (let a = 0; a < 3; a++) pos[o + a] = origin[a] + (lx * F[a] + ly * F[3 + a] + lz * F[6 + a]) * grow;
       const tone = smoothstep(0.62, 1, s) * (0.85 + 0.15 * q) + 0.08 * Math.sin(k * 2.1);
       const c = mix(dark, light, clip01(tone));
       const d = unit([pos[o] - DOME[0], pos[o + 1] - DOME[1], pos[o + 2] - DOME[2]]);
       let cover = -Infinity;
       for (const l of heroDirs) cover = Math.max(cover, dot(d, l));
-      const f = (1 - 0.28 * smoothstep(coverLo, coverHi, cover)) * (1 - 0.45 * smoothstep(0.70, 1.22, radius / ROSE_SIZE));
+      const f = (1 - 0.28 * smoothstep(coverLo, coverHi, cover)) * (1 - 0.45 * smoothstep(0.70, 1.22, radius / ROSE_SIZE))
+        * shade * (1 - 0.20 * smoothstep(0.70, 1.0, Math.abs(u)) * smoothstep(0.4, 1.0, s));
       col[o] = c[0] * f; col[o + 1] = c[1] * f; col[o + 2] = c[2] * f;
     }
     const nrm = sheetNormals(pos, ns, nu), order = spreadOrder(ns, nu);
@@ -756,8 +762,9 @@ const TULIP = {
   // egg-shaped heads: petals flare from the base, then curve back in at the tip (like the reference photo)
   material: TULIP_M, petals: 6, length: 0.56, widths: [0.27, 0.25], freckles: [0, 0], dew: 1,
   shapePow: 1.5, base: 0.05, rise: 1.92, sizes: [0.90, 1.10], coarser: 1.6,
+  jitter: { tilt: 0.22, phi: 5, width: 0.10, droop: [-0.03, 0.02], twist: 0.22, tone: [0.84, 1.04] },
   palette: [
-    petalPaint([190, 206, 160], [248, 248, 242], [255, 255, 255], 10), // white
+    petalPaint([170, 188, 140], [232, 232, 226], [242, 242, 238], 10), // soft white (keeps its shading)
     petalPaint([70, 8, 40], [150, 18, 82], [196, 52, 124], 10),         // deep magenta-purple
   ],
   center: "disc", disc: { radius: 0.07, dome: 0.05, inner: [40, 30, 30], outer: [86, 64, 40], material: STAMEN_M },
@@ -769,6 +776,7 @@ const ORCHID = {
   material: ORCHID_M, length: 0.40, lengths: [0.40, 0.38], widths: [0.12, 0.17], shapePows: [1.3, 1.6],
   layout: [[90, 0], [218, 0], [322, 0], [18, 1], [162, 1]],
   freckles: [0, 0], dew: 0, base: 0.05, rise: 1.80, sizes: [0.88, 1.10], coarser: 1.25,
+  jitter: { tilt: 0.35, phi: 6, width: 0.12, droop: [0.0, 0.06], twist: 0.35, tone: [0.84, 1.05] },
   palette: [
     orchidPaint([246, 228, 244], [196, 26, 132], [170, 14, 110], [130, 0, 80]),  // magenta
     orchidPaint([246, 232, 246], [176, 30, 150], [150, 18, 128], [110, 0, 90]),  // purple
@@ -1183,18 +1191,27 @@ const BOUQUETS = {
     label: "Pink lilies", title: "Pink lilies & roses", hero: LILY, python: true,
     fill: { kind: "roses", palettes: [[ROSE_PINK, ROSE_PINK_DARK], [ROSE_CREAM, ROSE_CREAM_DARK]], ratio: 0.40 },
     paper: [PAPER_LIGHT, PAPER_DARK, [255, 226, 232]], ribbon: [RIBBON_LIGHT, RIBBON_DARK],
+    // F major: Fmaj7 - Dm7 - Bbmaj7 - C (MIDI notes); chimes from the F major pentatonic
+    music: { chords: [[53, 57, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57], [48, 52, 55, 60]],
+      scale: [65, 67, 69, 72, 74, 77, 79, 81, 84] },
   },
   blue: {
     label: "Blue roses", title: "Blue roses & white blossoms", hero: BLOSSOM, seed: 11,
     rings: [[3, 24, 30], [6, 64, 0]], heroClear: 0.36, fillGap: 0.40, breath: true,
     fill: { kind: "roses", palettes: [[ROSE_BLUE, ROSE_BLUE_DARK], [ROSE_SKY, ROSE_SKY_DARK]], ratio: 0.30 },
     paper: [[236, 240, 250], [70, 86, 136], [255, 255, 255]], ribbon: [[250, 250, 255], [118, 132, 180]],
+    butterfly: [[240, 246, 255], [150, 186, 240], [40, 60, 120]],   // pale blue-white
+    music: { chords: [[50, 54, 57, 61], [47, 50, 54, 57], [43, 47, 50, 54], [45, 49, 52, 57]],   // D: Dmaj7 Bm7 Gmaj7 A
+      scale: [74, 76, 78, 81, 83, 86, 88, 90, 93] },
   },
   sunflowers: {
     label: "Sunflowers", title: "Sunflowers & baby's breath", hero: SUNFLOWER, seed: 23,
     rings: [[1, 0, 0], [5, 48, 36], [7, 86, 0]], heroClear: 0.36, fillGap: 0.30, breath: true, breathGap: 0.15,
     fill: { kind: "none" },
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
+    butterfly: [[255, 196, 80], [232, 112, 12], [26, 16, 10]],      // monarch
+    music: { chords: [[43, 47, 50, 57], [40, 43, 47, 50], [48, 52, 55, 59], [50, 54, 57, 62]],   // G: Gadd9 Em7 Cmaj7 D
+      scale: [67, 69, 71, 74, 76, 79, 81, 83, 86] },
   },
   tulips: {
     label: "Tulips", title: "White & purple tulips", hero: TULIP, seed: 31,
@@ -1202,6 +1219,9 @@ const BOUQUETS = {
     heroClear: 0.11, fillGap: 0.16, breath: false,
     fill: { kind: "blades" },
     paper: [[214, 178, 128], [110, 78, 44], [236, 214, 176]], ribbon: [[255, 255, 255], [170, 170, 182]],
+    butterfly: [[255, 186, 226], [210, 40, 140], [60, 10, 50]],     // pink
+    music: { chords: [[48, 52, 55, 59], [45, 48, 52, 55], [41, 45, 48, 52], [43, 47, 50, 52]],   // C: Cmaj7 Am7 Fmaj7 G6
+      scale: [72, 74, 76, 79, 81, 84, 86, 88, 91] },
   },
   orchids: {
     label: "Orchids", title: "Purple dendrobium orchids", hero: ORCHID, seed: 41,
@@ -1209,6 +1229,9 @@ const BOUQUETS = {
     breath: true, breathGap: 0.30, buds: true,
     fill: { kind: "blades", length: [0.55, 0.85], width: [0.11, 0.16] },
     paper: [[186, 234, 238], [62, 142, 152], [228, 250, 252]], ribbon: [[250, 255, 255], [150, 192, 198]],
+    butterfly: [[232, 196, 255], [150, 60, 210], [40, 14, 70]],     // purple
+    music: { chords: [[51, 55, 58, 62], [48, 51, 55, 58], [44, 48, 51, 55], [46, 50, 53, 58]],   // Eb: Ebmaj7 Cm7 Abmaj7 Bb
+      scale: [75, 77, 79, 82, 84, 87, 89, 91, 94] },
   },
   red: {
     // a full dome of spiral roses (the same rose as between the lilies), deep red and crimson
@@ -1216,6 +1239,9 @@ const BOUQUETS = {
     rings: [], heroClear: 0.30, fillGap: 0.38, breath: false,
     fill: { kind: "roses", palettes: [[[214, 30, 44], [72, 4, 14]], [[184, 18, 40], [56, 2, 12]]], ratio: 0.45 },
     paper: [[150, 150, 158], [38, 38, 46], [214, 186, 126]], ribbon: [[236, 64, 74], [112, 16, 28]],
+    butterfly: [[255, 130, 120], [196, 20, 30], [20, 8, 8]],        // red & black
+    music: { chords: [[45, 48, 52, 59], [41, 45, 48, 52], [48, 52, 55, 60], [43, 47, 50, 55]],   // A minor: Am9 Fmaj7 C G
+      scale: [69, 72, 74, 76, 79, 81, 84, 86, 88] },
   },
 };
 
@@ -1258,7 +1284,8 @@ class Scene {
     this.pos = fixed.pos;
     this.nrm = fixed.nrm;
     this.hero = new Hero(bouquet.hero, place.heroes, spacing, heroRng);
-    this.fly = new Butterfly(coarse / 2.0);
+    this.fly = new Butterfly(coarse / 2.0, bouquet.butterfly);
+    this.dust = bouquet.butterfly ? bouquet.butterfly[0] : DUST_COLOR;   // intro dust matches the butterfly
     const H = this.hero;
     this.fixed = this.pos.length / 3;
     this.bouquet = this.fixed + H.material.length;
@@ -1650,7 +1677,7 @@ class Scene {
       const boost = Math.max(1, 185 / Math.max(c0, c1, c2, 1)), dust = 0.85 * (1 - prog) ** 1.5;
       const shade = [c0, c1, c2].map((v, a) => {
         const tinted = v * boost;
-        return Math.min(Math.max(tinted + (DUST_COLOR[a] - tinted) * dust, 0), 255) | 0;
+        return Math.min(Math.max(tinted + (this.dust[a] - tinted) * dust, 0), 255) | 0;
       });
       const packed = 0xff000000 | (shade[2] << 16) | (shade[1] << 8) | shade[0];
       for (let dy = 0; dy < dot; dy++) for (let dx = 0; dx < dot; dx++) px[(y + dy) * gw + x + dx] = packed;
@@ -1676,7 +1703,8 @@ class Scene {
 
 /* ---------------- butterfly ---------------- */
 class Butterfly {
-  constructor(spacing) {
+  // colors: [wing base, wing body, wing edge] (default: the Python's blue morpho)
+  constructor(spacing, [light, body, edge] = [MORPHO_LIGHT, MORPHO_BLUE, MORPHO_EDGE]) {
     const half = BUTTERFLY_SPAN / 2, step = spacing * 0.75 / half;
     const g = Float64Array.from({ length: Math.ceil(2.2 / step) }, (_, i) => -1.1 + i * step);
     const gx = g.filter((x) => x > 0);
@@ -1688,8 +1716,8 @@ class Butterfly {
       const limit = Math.max(fore, hind);
       if (!(r < limit)) continue;
       const q = r / limit;
-      let c = mix(MORPHO_LIGHT, MORPHO_BLUE, smoothstep(0.10, 0.62, q));
-      c = mix(c, MORPHO_EDGE, smoothstep(0.80, 0.88, q));
+      let c = mix(light, body, smoothstep(0.10, 0.62, q));
+      c = mix(c, edge, smoothstep(0.80, 0.88, q));
       c = mix(c, [230, 240, 255], smoothstep(0.90, 0.93, q) * (Math.sin(a * 0.42) > 0.75 ? 1 : 0));
       wing.push(x * half, z * half);
       color.push(c);
@@ -1793,6 +1821,157 @@ class Intro {
   }
 }
 
+/* ---------------- music (Web Audio, generated live: no audio files) ---------------- */
+// A slow, warm chord pad with reverb, soft music-box chimes on top, and a magical shimmer + airy sweep
+// when a bouquet is revealed. Each bouquet has its own key (BOUQUETS[...].music). Browsers only allow
+// sound after a click / tap / key press, so start() is called from the first interaction.
+class Music {
+  constructor() {
+    this.ctx = null;
+    this.on = localStorage.getItem("bouquet-sound") !== "off";
+    this.mood = null;
+    this.timer = 0;
+  }
+
+  get supported() { return Boolean(window.AudioContext || window.webkitAudioContext); }
+
+  start() {
+    if (this.ctx) return this.ctx.resume();
+    const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = C.createDynamicsCompressor();
+    this.master = C.createGain();
+    this.master.gain.value = 0;
+    comp.connect(this.master).connect(C.destination);
+    this.bus = C.createGain();
+    const dry = C.createGain(), wet = C.createGain(), verb = C.createConvolver();
+    dry.gain.value = 0.65;
+    wet.gain.value = 0.55;
+    verb.buffer = this.impulse(3.8);
+    this.bus.connect(dry).connect(comp);
+    this.bus.connect(verb).connect(wet).connect(comp);
+    this.fade(this.on ? 0.55 : 0, 1.5);
+    this.timer = setInterval(() => this.tick(), 200);
+  }
+
+  // Reverb tail: decaying stereo noise.
+  impulse(seconds) {
+    const C = this.ctx, n = Math.floor(C.sampleRate * seconds), buf = C.createBuffer(2, n, C.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    }
+    return buf;
+  }
+
+  fade(level, seconds) {
+    const g = this.master.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(level, now + seconds);
+  }
+
+  toggle() {
+    this.on = !this.on;
+    localStorage.setItem("bouquet-sound", this.on ? "on" : "off");
+    if (this.ctx) this.fade(this.on ? 0.55 : 0, 0.6);
+    return this.on;
+  }
+
+  // New bouquet: switch key; reveal = play the magical shimmer (the bouquet is growing in).
+  setMood(mood, reveal) {
+    this.mood = mood;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.chord = 0;
+    this.nextChord = now + (reveal ? 0.6 : 0.05);
+    this.nextChime = now + (reveal ? INTRO_SECONDS : 1.5);
+    if (reveal) this.reveal();
+  }
+
+  tick() {
+    if (!this.mood || !this.on || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime, bar = LOOP_SECONDS / 4;   // four chords per turn of the bouquet
+    while (this.nextChord < now + 0.6) {
+      this.pad(this.mood.chords[this.chord % this.mood.chords.length], this.nextChord, bar);
+      this.chord++;
+      this.nextChord += bar;
+    }
+    while (this.nextChime < now + 0.6) {
+      const s = this.mood.scale;
+      this.bell(s[Math.floor(Math.random() * s.length)], this.nextChime, 0.045);
+      if (Math.random() < 0.35) this.bell(s[Math.floor(Math.random() * s.length)], this.nextChime + 0.18, 0.03);
+      this.nextChime += 1.4 + Math.random() * 2.4;
+    }
+  }
+
+  // One soft chord: detuned sine + triangle per note through a low-pass, slow swell in and out.
+  pad(notes, t, length) {
+    const C = this.ctx, lp = C.createBiquadFilter(), g = C.createGain();
+    lp.type = "lowpass";
+    lp.frequency.value = 1300;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 1.6);
+    g.gain.setValueAtTime(0.05, t + length);
+    g.gain.linearRampToValueAtTime(0, t + length + 1.8);
+    lp.connect(g).connect(this.bus);
+    for (const m of notes) {
+      for (const [type, cents] of [["sine", 0], ["triangle", 6]]) {
+        const o = C.createOscillator();
+        o.type = type;
+        o.frequency.value = 440 * 2 ** ((m - 69) / 12);
+        o.detune.value = cents;
+        o.connect(lp);
+        o.start(t);
+        o.stop(t + length + 2);
+      }
+    }
+  }
+
+  // Music-box bell: sine plus an inharmonic partial, quick strike, long decay.
+  bell(m, t, level) {
+    const C = this.ctx, f = 440 * 2 ** ((m - 69) / 12);
+    for (const [mult, amp, decay] of [[1, 1, 2.4], [2.76, 0.28, 1.2], [5.4, 0.08, 0.6]]) {
+      const o = C.createOscillator(), g = C.createGain();
+      o.frequency.value = f * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level * amp, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      o.connect(g).connect(this.bus);
+      o.start(t);
+      o.stop(t + decay + 0.05);
+    }
+  }
+
+  // The reveal: an airy rising sweep and a shimmer of bells climbing the scale while the bouquet grows in.
+  reveal() {
+    const C = this.ctx, now = C.currentTime + 0.05, n = C.sampleRate * 4;
+    const noise = C.createBuffer(1, n, C.sampleRate), d = noise.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = C.createBufferSource(), bp = C.createBiquadFilter(), g = C.createGain();
+    src.buffer = noise;
+    bp.type = "bandpass";
+    bp.Q.value = 6;
+    bp.frequency.setValueAtTime(300, now);
+    bp.frequency.exponentialRampToValueAtTime(5000, now + 3.6);
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.05, now + 1.6);
+    g.gain.linearRampToValueAtTime(0, now + 3.9);
+    src.connect(bp).connect(g).connect(this.bus);
+    src.start(now);
+    const s = this.mood.scale;
+    for (let i = 0; i < 18; i++) {
+      const t = now + 0.3 + i * 0.2 + Math.random() * 0.08;
+      const note = s[Math.min(s.length - 1, Math.floor(i / 18 * s.length))] + (i > 12 ? 12 : 0);
+      this.bell(note, t, 0.035 + 0.015 * (i / 18));
+    }
+  }
+
+  pause(hidden) {
+    if (!this.ctx) return;
+    if (hidden) this.ctx.suspend(); else this.ctx.resume();
+  }
+}
+
 /* ---------------- page ---------------- */
 (function main() {
   const canvas = document.getElementById("stage");
@@ -1849,6 +2028,7 @@ class Intro {
       setTimeout(() => {   // let the text paint before the heavy build
         build(key);
         seconds = 0;
+        music.setMood(BOUQUETS[key].music, true);
         status.hidden = true;
         canvas.classList.remove("faded");
         switching = false;
@@ -1882,9 +2062,39 @@ class Intro {
   window.addEventListener("keydown", (e) => {
     if (e.target.closest && e.target.closest("button")) return;
     if (e.code === "Space") { paused = !paused; e.preventDefault(); }
-    else if (e.code === "KeyR") seconds = 0;
+    else if (e.code === "KeyR") { seconds = 0; music.setMood(BOUQUETS[current].music, true); }
     else if (e.code === "KeyF") toggleFullscreen();
+    else if (e.code === "KeyM") soundButton.click();
   });
+
+  // Sound: browsers allow audio only after the visitor interacts, so it starts on the first
+  // click / tap / key press (unless they turned it off before); the button toggles it.
+  const music = new Music(), soundButton = document.getElementById("sound");
+  const showSound = () => {
+    soundButton.textContent = music.on && music.ctx ? "♪ Sound on" : "♪ Sound off";
+    soundButton.setAttribute("aria-pressed", String(music.on && Boolean(music.ctx)));
+  };
+  const startMusic = () => {
+    music.start();
+    music.setMood(BOUQUETS[current].music, seconds < INTRO_SECONDS);
+    showSound();
+  };
+  if (!music.supported) soundButton.hidden = true;
+  showSound();
+  const firstTouch = (e) => {
+    if (e.target === soundButton) return;   // the button handles itself
+    removeEventListener("pointerdown", firstTouch, true);
+    removeEventListener("keydown", firstTouch, true);
+    if (music.on && !music.ctx) startMusic();
+  };
+  addEventListener("pointerdown", firstTouch, true);
+  addEventListener("keydown", firstTouch, true);
+  soundButton.addEventListener("click", () => {
+    if (!music.ctx) { if (!music.on) music.toggle(); startMusic(); }
+    else music.toggle();
+    showSound();
+  });
+  document.addEventListener("visibilitychange", () => music.pause(document.hidden));
 
   let resizeTimer = 0;
   window.addEventListener("resize", () => {

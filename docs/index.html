@@ -19,9 +19,12 @@
            border: 1px solid #333; border-radius: 999px; padding: 10px 14px; cursor: pointer; }
   button:hover { border-color: #666; color: #e6e6e6; }
   button:focus-visible { outline: 2px solid #78deff; outline-offset: 2px; }
-  #fullscreen { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
-                border-radius: 6px; }
-  :fullscreen #fullscreen { opacity: 0.25; }
+  #corner { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+            display: flex; gap: 8px; }
+  #corner button { border-radius: 6px; }
+  #sound[aria-pressed="true"] { color: #fff; border-color: #78deff; }
+  :fullscreen #corner { opacity: 0.25; }
+  :fullscreen #corner:hover, :fullscreen #corner:focus-within { opacity: 1; }
   #picker { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom));
             display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
             width: max-content; max-width: calc(100vw - 24px); }
@@ -34,7 +37,10 @@
 <body>
 <canvas id="stage" role="img" aria-label="Rotating flower bouquet with a blue butterfly, drawn in code characters"></canvas>
 <div id="status" role="status">growing the bouquet…</div>
-<button id="fullscreen" type="button" title="Fullscreen (F)">⛶ Fullscreen</button>
+<div id="corner">
+  <button id="sound" type="button" title="Soft music (M)" aria-pressed="false">♪ Sound off</button>
+  <button id="fullscreen" type="button" title="Fullscreen (F)">⛶ Fullscreen</button>
+</div>
 <nav id="picker" aria-label="Select your bouquet"><span>Select your bouquet</span></nav>
 <script src="layout.js"></script>
 <script src="app.js"></script>
