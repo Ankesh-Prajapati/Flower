@@ -519,11 +519,39 @@ function leafBlade(points, axis, side, length, width, toneShift, spacing, start,
 }
 
 // Tulip-style leaves: long narrow blades pushing up between the flower heads.
-function buildBlades(points, rng, spacing, dirs) {
+function buildBlades(points, rng, spacing, dirs, length = [0.80, 1.10], width = [0.07, 0.10]) {
   for (const axis of dirs) {
     const side = unit(cross(axis, [rng.uniform(-1, 1), 1, rng.uniform(-1, 1)]));
-    leafBlade(points, axis, side, rng.uniform(0.80, 1.10), rng.uniform(0.07, 0.10), rng.uniform(0.0, 0.25),
+    leafBlade(points, axis, side, rng.uniform(...length), rng.uniform(...width), rng.uniform(0.0, 0.25),
       spacing, 1.50, rng.uniform(0.05, 0.14));
+  }
+}
+
+// Orchid sprays: thin green stems rising above the flowers, each ending in a pale green bud
+// with a pink blush at the tip. Only from the upper half of the dome.
+function buildBuds(points, rng, spacing, dirs) {
+  for (const d of dirs) {
+    if (d[1] < Math.cos(rad(58))) continue;
+    const lean = unit([d[0], d[1] + 0.6, d[2]]), reach = rng.uniform(0.65, 1.05);
+    const p0 = DOME.map((o, k) => o + d[k] * 1.55), p2 = p0.map((o, k) => o + lean[k] * reach);
+    const p1 = p0.map((o, k) => o + (d[k] * 0.6 + lean[k] * 0.4) * reach * 0.5);
+    const stem = tube(bezier([p0, p1, p1, p2], 12), 0.010, spacing);
+    points.add(stem.pos, stem.nrm, [74, 128, 48], LEAF_M, spreadOrder(stem.R, stem.C));
+    const tip = unit([p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]]);
+    const side = unit(cross(tip, [0.3, 0.2, 0.9])), up = cross(side, tip);
+    const len = rng.uniform(0.09, 0.13), r = len * 0.38, n = Math.max(30, trunc(4 * Math.PI * r * len / (spacing * spacing)));
+    const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const h = 1 - 2 * (i + 0.5) / n, ring = Math.sqrt(1 - h * h), a = GOLDEN * i, t = (h + 1) / 2;
+      const taper = r * ring * (1 - 0.35 * t);
+      for (let k = 0; k < 3; k++) {
+        pos[i * 3 + k] = p2[k] + tip[k] * len * (h + 1) + (side[k] * Math.cos(a) + up[k] * Math.sin(a)) * taper;
+        nrm[i * 3 + k] = tip[k] * h + (side[k] * Math.cos(a) + up[k] * Math.sin(a)) * ring;
+      }
+      col.set(mix([196, 222, 164], [236, 196, 220], smoothstep(0.6, 1.0, t)), i * 3);
+    }
+    points.add(pos, nrm, col, BREATH_M, flatOrder(n));
+    points.close(d, -0.45);
   }
 }
 
@@ -532,11 +560,11 @@ function buildBreath(points, rng, spacing, dirs) {
   for (const d of dirs) {
     const side = unit(cross(d, [0.3, 0.9, 0.2])), up = cross(d, side);
     const pos = [], nrm = [], col = [];
-    for (let f = 0; f < 16; f++) {
-      const a = rng.uniform(0, TAU), rr = 0.17 * Math.sqrt(rng.random());
-      const lift = 1.66 + rng.uniform(0, 0.14) - 0.8 * rr * rr;
-      const r = 0.026 * rng.uniform(0.8, 1.25), n = Math.max(10, trunc(4 * Math.PI * r * r / (spacing * spacing)));
-      const shade = rng.uniform(0.82, 1.0);
+    for (let f = 0; f < 11; f++) {   // airy: few small florets spread wide, with dark gaps between them
+      const a = rng.uniform(0, TAU), rr = 0.22 * Math.sqrt(rng.random());
+      const lift = 1.66 + rng.uniform(0, 0.18) - 0.6 * rr * rr;
+      const r = 0.020 * rng.uniform(0.75, 1.2), n = Math.max(10, trunc(4 * Math.PI * r * r / (spacing * spacing)));
+      const shade = rng.uniform(0.70, 1.0);
       const c = [DOME[0] + d[0] * lift + (side[0] * Math.cos(a) + up[0] * Math.sin(a)) * rr,
         DOME[1] + d[1] * lift + (side[1] * Math.cos(a) + up[1] * Math.sin(a)) * rr,
         DOME[2] + d[2] * lift + (side[2] * Math.cos(a) + up[2] * Math.sin(a)) * rr];
@@ -704,11 +732,13 @@ const BLOSSOM = {
   closed: [8, 4, 0, -4, -8, -10], opened: [[35, 50, 64, 78, 92, 104], [38, 53, 67, 81, 95, 107]],
 };
 const SUNFLOWER = {
-  material: SUN_M, petals: 22, length: 0.42, widths: [0.078, 0.070], freckles: [0, 0], dew: 0,
-  shapePow: 1.1, base: 0.25, rise: 1.72, sizes: [0.92, 1.05],
-  color: petalPaint([170, 92, 8], [250, 186, 18], [255, 212, 60], 22), center: "disc",
-  disc: { radius: 0.27, dome: 0.06, inner: [44, 26, 10], outer: [118, 66, 18], ring: [120, 112, 36] },
-  closed: [10, 5, 0, -5, -10, -14], opened: [[64, 72, 80, 88, 96, 104], [70, 78, 86, 94, 102, 110]],
+  // two rings of broad ray petals that droop a little at the tips, around a dark spiral seed disc
+  material: SUN_M, petals: 26, length: 0.50, widths: [0.096, 0.090], freckles: [0, 0], dew: 0,
+  shapePow: 1.15, base: 0.27, rise: 1.80, sizes: [0.94, 1.06],
+  color: petalPaint([196, 112, 8], [252, 192, 20], [255, 214, 64], 30), center: "disc",
+  disc: { radius: 0.30, dome: 0.035, inner: [26, 14, 6], outer: [74, 42, 14], rim: [150, 98, 22], spiral: true,
+    bracts: [[66, 112, 40], [30, 70, 24]] },
+  closed: [10, 5, 0, -5, -10, -14], opened: [[70, 80, 90, 98, 106, 116], [64, 74, 84, 92, 100, 110]],
 };
 const DAISY = {
   material: DAISY_M, petals: 16, length: 0.30, widths: [0.050, 0.046], freckles: [0, 0], dew: 0,
@@ -730,15 +760,18 @@ const TULIP = {
   closed: [14, 8, 2, -4, -8, -12], opened: [[30, 26, 16, 6, -4, -14], [34, 30, 20, 10, 0, -10]],
 };
 const ORCHID = {
-  material: ORCHID_M, petals: 6, length: 0.60, widths: [0.33, 0.15], freckles: [0, 0], dew: 1,
-  shapePow: 1.3, base: 0.07, rise: 1.78, sizes: [0.90, 1.10],
+  // dendrobium orchid: kind 0 = three sepals (top + lower pair), kind 1 = two slightly broader petals
+  // to the sides, all magenta-purple fading to white at the base; deep magenta lip with a pale throat
+  material: ORCHID_M, length: 0.40, lengths: [0.40, 0.38], widths: [0.12, 0.17], shapePows: [1.3, 1.6],
+  layout: [[90, 0], [218, 0], [322, 0], [18, 1], [162, 1]],
+  freckles: [0, 0], dew: 0, base: 0.05, rise: 1.80, sizes: [0.88, 1.10], coarser: 1.25,
   palette: [
-    petalPaint([214, 90, 170], [252, 236, 248], [255, 250, 255], 26), // white, pink heart
-    petalPaint([120, 10, 90], [220, 60, 170], [246, 130, 210], 26),   // magenta
-    petalPaint([110, 60, 160], [200, 160, 240], [236, 214, 255], 26), // lilac
+    orchidPaint([246, 228, 244], [196, 26, 132], [170, 14, 110], [130, 0, 80]),  // magenta
+    orchidPaint([246, 232, 246], [176, 30, 150], [150, 18, 128], [110, 0, 90]),  // purple
+    orchidPaint([250, 238, 248], [214, 60, 160], [196, 40, 140], [140, 10, 100]), // lighter pink
   ],
-  center: "disc", disc: { radius: 0.10, dome: 0.07, inner: [250, 210, 60], outer: [200, 30, 120], material: ORCHID_M },
-  closed: [12, 6, 0, -6, -10, -12], opened: [[60, 72, 82, 90, 96, 100], [64, 76, 86, 94, 100, 104]],
+  center: "lip", lip: { color: [150, 8, 96], dark: [96, 0, 56], callus: [250, 236, 246], column: [252, 246, 240] },
+  closed: [20, 10, 0, -8, -14, -18], opened: [[64, 78, 88, 94, 98, 102], [60, 74, 86, 92, 96, 100]],
 };
 const OPEN_ROSE = {
   material: ROSE_M, petals: 8, length: 0.40, widths: [0.22, 0.20], freckles: [0, 0], dew: 1,
@@ -749,20 +782,85 @@ const OPEN_ROSE = {
 };
 
 // Centre disc (sunflower seeds / daisy eye), local frame with the flower axis = +y.
+// Seeds sit on the golden-angle spiral; with disc.spiral the 13/21 parastichy families are shaded so
+// the spirals show, disc.rim is the golden ring of open florets, disc.bracts the green leaves behind.
 function discGeometry(disc, spacing) {
   const R = disc.radius, n = Math.max(40, trunc(Math.PI * R * R / (spacing * spacing)));
-  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), color = new Float32Array(n * 3);
+  const pos = [], nrm = [], color = [], material = [];
   for (let i = 0; i < n; i++) {
     const q = Math.sqrt((i + 0.5) / n), r = R * q, a = GOLDEN * i;
     const slope = 2 * disc.dome * q / R;
-    pos.set([r * Math.cos(a), 0.02 + disc.dome * (1 - q * q), r * Math.sin(a)], i * 3);
-    nrm.set(unit([slope * Math.cos(a), 1, slope * Math.sin(a)]), i * 3);
+    pos.push(r * Math.cos(a), 0.02 + disc.dome * (1 - q * q), r * Math.sin(a));
+    nrm.push(...unit([slope * Math.cos(a), 1, slope * Math.sin(a)]));
     let c = mix(disc.inner, disc.outer, smoothstep(0.25, 1.0, q));
     if (disc.ring) c = mix(c, disc.ring, Math.exp(-(((q - 0.22) / 0.08) ** 2)));
-    const grain = 0.80 + 0.20 * (0.5 + 0.5 * Math.sin(i * 2.399));
-    color.set([c[0] * grain, c[1] * grain, c[2] * grain], i * 3);
+    if (disc.rim) c = mix(c, disc.rim, smoothstep(0.74, 0.92, q));
+    const grain = disc.spiral
+      ? 0.70 + 0.15 * Math.cos(TAU * i / 13) + 0.15 * Math.cos(TAU * i / 21)
+      : 0.80 + 0.20 * (0.5 + 0.5 * Math.sin(i * 2.399));
+    color.push(c[0] * grain, c[1] * grain, c[2] * grain);
+    material.push(disc.material ?? DISC_M);
   }
-  return { pos, nrm, color, material: new Int8Array(n).fill(disc.material ?? DISC_M) };
+  if (disc.bracts) {
+    const count = 22, len = 0.16, nt = Math.max(5, trunc(len / spacing)), nv = 5;
+    for (let b = 0; b < count; b++) {
+      const a = TAU * (b + 0.5) / count, out = [Math.cos(a), 0, Math.sin(a)], across = [-Math.sin(a), 0, Math.cos(a)];
+      for (let i = 0; i < nt; i++) for (let j = 0; j < nv; j++) {
+        const t = i / (nt - 1), v = (j / (nv - 1)) * 2 - 1, w = 0.045 * (1 - t) ** 0.8;
+        const r = R * 0.9 + len * t, y = -0.015 - 0.05 * t - 0.05 * t * t;
+        pos.push(out[0] * r + across[0] * v * w, y, out[2] * r + across[2] * v * w);
+        nrm.push(...unit([0.35 * out[0], -1, 0.35 * out[2]]));
+        color.push(...mix(disc.bracts[0], disc.bracts[1], t));
+        material.push(LEAF_M);
+      }
+    }
+  }
+  return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), color: Float32Array.from(color),
+    material: Int8Array.from(material) };
+}
+
+// Orchid lip (labellum) + column, local frame with the flower axis = +y; the lip hangs towards -z,
+// between the two lower sepals.
+function lipGeometry(lip, spacing) {
+  const nt = Math.max(8, trunc(0.30 / spacing)), nv = Math.max(7, trunc(0.30 / spacing));
+  const T = linspace(0, 1, nt), V = linspace(-1, 1, nv);
+  const grid = new Float32Array(nt * nv * 3), col = new Float32Array(nt * nv * 3);
+  for (let i = 0; i < nt; i++) for (let j = 0; j < nv; j++) {
+    const t = T[i], v = V[j], o = (i * nv + j) * 3;
+    // three lobes: two side lobes curl up near the base, the middle lobe reaches out
+    const w = 0.05 + 0.10 * Math.sin(Math.PI * Math.min(1, t * 1.3)) + 0.03 * smoothstep(0.7, 1, t);
+    grid[o] = v * w;
+    grid[o + 1] = 0.05 + 0.11 * v * v * (1 - t) - 0.05 * t * t;
+    grid[o + 2] = -(0.03 + 0.25 * t);
+    const callus = Math.exp(-((v / 0.35) ** 2)) * smoothstep(0.60, 0.15, t);
+    const vein = (0.5 + 0.5 * Math.cos(v * 22)) ** 4;
+    let c = mix(lip.color, lip.dark, 0.35 * vein);
+    c = mix(c, lip.callus, callus);
+    col.set(c, o);
+  }
+  const lipN = sheetNormals(grid, nt, nv);
+  const m = 160, pos = [...grid], nrm = [...lipN], color = [...col];
+  for (let i = 0; i < m; i++) {   // column: small white nub in the middle, leaning up
+    const h = 1 - 2 * (i + 0.5) / m, ring = Math.sqrt(1 - h * h), a = GOLDEN * i;
+    const v = [ring * Math.cos(a), h, ring * Math.sin(a)];
+    pos.push(v[0] * 0.035, 0.08 + v[1] * 0.03, 0.03 + v[2] * 0.06);
+    nrm.push(...v);
+    color.push(...lip.column);
+  }
+  const n = pos.length / 3;
+  return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), color: Float32Array.from(color),
+    material: new Int8Array(n).fill(ORCHID_M) };
+}
+
+// Orchid petal: blushed base, fine veins radiating out, paler edge.
+function orchidPaint(base, body, edge, vein) {
+  return (s, v) => {
+    let c = mix(base, body, smoothstep(0.0, 0.45, s));
+    c = mix(c, edge, 0.6 * smoothstep(0.78, 1.0, Math.max(s, Math.abs(v))));
+    c = mix(c, vein, 0.35 * (0.5 + 0.5 * Math.cos(v * 26)) ** 6 * (1 - smoothstep(0.45, 1.0, s)));
+    const f = 0.75 + 0.25 * smoothstep(0.0, 0.15, s);
+    return [c[0] * f, c[1] * f, c[2] * f];
+  };
 }
 
 class Hero {
@@ -781,7 +879,7 @@ class Hero {
     let start = 0;
     axes.forEach((axis, flower) => {
       const parts = [];
-      for (let k = 0; k < spec.petals; k++) {
+      for (let k = 0; k < this.petalCount(); k++) {
         parts.push(this.petal(flower, k, rng, spacing));
         if (spec.dew) parts.push(this.dew(flower, k, rng, spacing));
       }
@@ -808,11 +906,12 @@ class Hero {
     this.tiltV = Float32Array.from(f.tv);
     this.tiltS = Float32Array.from(f.ts);
 
-    const center = spec.center === "stamens" ? this.stamens(spacing * 1.35) : discGeometry(spec.disc, spacing);
+    const center = spec.center === "stamens" ? this.stamens(spacing * 1.35)
+      : spec.center === "lip" ? lipGeometry(spec.lip, spacing) : discGeometry(spec.disc, spacing);
     this.centerPos = center.pos;
     this.centerNrm = center.nrm;
     this.nCenter = center.pos.length / 3;
-    const centerRadius = spec.center === "stamens" ? 0.70 : spec.disc.radius + 0.12;
+    const centerRadius = spec.center === "stamens" ? 0.70 : spec.center === "lip" ? 0.40 : spec.disc.radius + 0.30;
     axes.forEach((axis, flower) => {
       this.chunks.push({ start, count: this.nCenter, center: centerOf(flower, spec.center === "stamens" ? 0.45 : 0.05),
         radius: centerRadius, axis, hidden: -0.75 });
@@ -840,10 +939,17 @@ class Hero {
     this.bloom = new Float64Array(this.count);
   }
 
+  // Petal arrangement: evenly spaced and alternating two kinds (lily: petal/sepal), or an explicit
+  // layout of [angle in degrees, kind] for flowers that are not radial (orchids).
+  petalCount() { return this.spec.layout ? this.spec.layout.length : this.spec.petals; }
+  kindOf(k) { return this.spec.layout ? this.spec.layout[k][1] : k % 2; }
+  phiOf(k) { return this.spec.layout ? rad(this.spec.layout[k][0]) : TAU * k / this.spec.petals; }
+  lengthOf(kind) { return this.spec.lengths ? this.spec.lengths[kind] : this.spec.length; }
+
   petal(flower, k, rng, spacing) {
-    const spec = this.spec, kind = k % 2, width = spec.widths[kind];
+    const spec = this.spec, kind = this.kindOf(k), width = spec.widths[kind], length = this.lengthOf(kind);
     this.wavePhase = rng.uniform(0, TAU);
-    const ns = trunc(spec.length / spacing), nv = Math.max(7, trunc(2 * width / spacing));
+    const ns = trunc(length / spacing), nv = Math.max(7, trunc(2 * width / spacing));
     const S = linspace(0, 1, ns), V = linspace(-1, 1, nv), n = ns * nv;
     const freckles = spec.freckles[kind];
     const fs = Float64Array.from(rng.randoms(freckles), (x) => 0.16 + 0.48 * x ** 0.9);
@@ -851,16 +957,16 @@ class Hero {
     const p = this.part(flower, k, n, spec.material, spreadOrder(ns, nv));
     for (let i = 0; i < ns; i++) for (let j = 0; j < nv; j++) {
       const s = S[i], v = V[j];
-      let [shape, lift, tiltV, tiltS] = surface(s, v, width, this.wavePhase, spec.shapePow);
-      let color = this.paint(flower)(s, v);
+      let [shape, lift, tiltV, tiltS] = surface(s, v, width, this.wavePhase, spec.shapePows ? spec.shapePows[kind] : spec.shapePow);
+      let color = this.paint(flower)(s, v, kind);
       if (freckles) {
         let best = 0, peak = 0;
         for (let q = 0; q < freckles; q++) {
-          const ds = (s - fs[q]) * spec.length / 1.5, dv = (v - fv[q]) * width;
+          const ds = (s - fs[q]) * length / 1.5, dv = (v - fv[q]) * width;
           const b = Math.exp(-(ds * ds + dv * dv) / (fsize[q] * fsize[q]));
           if (b > peak) { peak = b; best = q; }
         }
-        const ds = (s - fs[best]) * spec.length / 1.5, dv = (v - fv[best]) * width;
+        const ds = (s - fs[best]) * length / 1.5, dv = (v - fv[best]) * width;
         lift += 0.014 * peak;
         tiltV += 0.9 * peak * dv / fsize[best];
         tiltS += 0.9 * peak * ds / fsize[best];
@@ -872,7 +978,8 @@ class Hero {
   }
 
   dew(flower, k, rng, spacing) {
-    const spec = this.spec, width = spec.widths[k % 2], drops = spec.dew;
+    const spec = this.spec, kind = this.kindOf(k), width = spec.widths[kind], drops = spec.dew, length = this.lengthOf(kind);
+    const shapePow = spec.shapePows ? spec.shapePows[kind] : spec.shapePow;
     const atS = rng.uniforms(0.34, 0.90, drops), atV = rng.uniforms(-0.75, 0.75, drops), radius = rng.uniforms(0.016, 0.034, drops);
     const m = Math.max(5, trunc(2 * 0.034 / (spacing * 0.8)));
     const G = linspace(-1, 1, m), disc = [];
@@ -881,10 +988,10 @@ class Hero {
     const p = this.part(flower, k, n, DEW_M, Float64Array.from({ length: n }, (_, i) => i / n));
     let idx = 0;
     for (let d = 0; d < drops; d++) {
-      const [shape, lift] = surface(atS[d], atV[d], width, this.wavePhase, spec.shapePow);
-      const base = this.paint(flower)(atS[d], atV[d]);
+      const [shape, lift] = surface(atS[d], atV[d], width, this.wavePhase, shapePow);
+      const base = this.paint(flower)(atS[d], atV[d], kind);
       for (const [a, b] of disc) {
-        const s = clip01(atS[d] + a * radius[d] / spec.length);
+        const s = clip01(atS[d] + a * radius[d] / length);
         const dome = Math.sqrt(Math.max(1 - a * a - b * b, 0));
         const c = mix(base, [255, 250, 255], 0.12 + 0.50 * smoothstep(0.2, 1.0, -a)), shade = 0.74 + 0.26 * dome;
         this.store(p, idx++, s, atV[d] * shape * width + b * radius[d], lift + 0.008 + 0.75 * radius[d] * dome,
@@ -903,8 +1010,8 @@ class Hero {
   }
 
   part(flower, k, n, material, order) {
-    const phi = TAU * k / this.spec.petals;
-    return { n, material, order, row: flower * 2 + (k % 2), cos: Math.cos(phi), sin: Math.sin(phi),
+    const phi = this.phiOf(k);
+    return { n, material, order, row: flower * 2 + this.kindOf(k), cos: Math.cos(phi), sin: Math.sin(phi),
       key: new Int32Array(n), across: new Float32Array(n), lift: new Float32Array(n),
       tv: new Float32Array(n), ts: new Float32Array(n), color: new Float32Array(n * 3) };
   }
@@ -950,11 +1057,11 @@ class Hero {
   }
 
   curves(bloom) {
-    const N = STEPS + 1, step = this.spec.length / STEPS, c = this.curve, base = this.spec.base;
+    const N = STEPS + 1, c = this.curve, base = this.spec.base;
     this.bloom.set(bloom);
     for (let flower = 0; flower < this.count; flower++) {
       for (let kind = 0; kind < 2; kind++) {
-        const row = (flower * 2 + kind) * N, open = this.opened[kind];
+        const row = (flower * 2 + kind) * N, open = this.opened[kind], step = this.lengthOf(kind) / STEPS;
         let sumS = 0, sumC = 0;
         for (let i = 0; i < N; i++) {
           const th = rad(this.closed[i] + (open[i] - this.closed[i]) * bloom[flower]);
@@ -1053,9 +1160,9 @@ const BOUQUETS = {
     paper: [[236, 240, 250], [70, 86, 136], [255, 255, 255]], ribbon: [[250, 250, 255], [118, 132, 180]],
   },
   sunflowers: {
-    label: "Sunflowers", title: "Sunflowers & daisies", hero: SUNFLOWER, seed: 23,
-    rings: [[1, 0, 0], [5, 50, 36]], heroClear: 0.38, fillGap: 0.30, breath: false,
-    fill: { kind: "daisies", flower: DAISY },
+    label: "Sunflowers", title: "Sunflowers & baby's breath", hero: SUNFLOWER, seed: 23,
+    rings: [[1, 0, 0], [5, 50, 36]], heroClear: 0.42, fillGap: 0.30, breath: true, breathGap: 0.16,
+    fill: { kind: "none" },
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
   },
   tulips: {
@@ -1066,10 +1173,11 @@ const BOUQUETS = {
     paper: [[214, 178, 128], [110, 78, 44], [236, 214, 176]], ribbon: [[255, 255, 255], [170, 170, 182]],
   },
   orchids: {
-    label: "Orchids", title: "Orchids", hero: ORCHID, seed: 41,
-    rings: [[3, 20, 30], [7, 54, 0], [8, 80, 22]], heroClear: 0.28, fillGap: 0.36, breath: true, breathGap: 0.40,
-    fill: { kind: "none" },
-    paper: [[226, 214, 242], [96, 72, 130], [255, 255, 255]], ribbon: [[250, 246, 255], [140, 118, 176]],
+    label: "Orchids", title: "Purple dendrobium orchids", hero: ORCHID, seed: 41,
+    rings: [[3, 18, 30], [8, 40, 0], [11, 62, 16], [12, 82, 0]], heroClear: 0.14, fillGap: 0.20,
+    breath: true, breathGap: 0.30, buds: true,
+    fill: { kind: "blades", length: [0.55, 0.85], width: [0.11, 0.16] },
+    paper: [[186, 234, 238], [62, 142, 152], [228, 250, 252]], ribbon: [[250, 255, 255], [150, 192, 198]],
   },
   red: {
     label: "Red roses", title: "All red roses", hero: OPEN_ROSE, seed: 53,
@@ -1106,11 +1214,13 @@ class Scene {
         buildRose(points, axis, light, dark, rng.uniform(0, TAU), spacing * 1.1, place.heroes, kept);
       }
     } else if (bouquet.fill.kind === "blades") {
-      buildBlades(points, new Rng(bouquet.seed + 3), spacing * 1.3, place.fill);
+      buildBlades(points, new Rng(bouquet.seed + 3), spacing * 1.3, place.fill, bouquet.fill.length, bouquet.fill.width);
     } else if (bouquet.fill.kind === "daisies") {
       new Hero(bouquet.fill.flower, place.fill, spacing * 1.1, new Rng(bouquet.seed + 3)).bake(points);
     }
-    if (place.breath.length) buildBreath(points, new Rng(bouquet.seed + 4), spacing, place.breath);
+    if (place.breath.length) {
+      (bouquet.buds ? buildBuds : buildBreath)(points, new Rng(bouquet.seed + 4), spacing, place.breath);
+    }
 
     const fixed = points.build();
     this.pos = fixed.pos;
