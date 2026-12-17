@@ -751,14 +751,16 @@ const BLOSSOM = {
 };
 const SUNFLOWER = {
   // two rings of broad ray petals that droop a little at the tips, around a dark spiral seed disc
-  material: SUN_M, petals: 26, length: 0.44, widths: [0.090, 0.084], freckles: [0, 0], dew: 0,
-  shapePow: 1.15, base: 0.25, rise: 1.80, sizes: [0.76, 0.88],
-  // deep golds (not pure yellow) so lit petals keep their shading instead of clipping to flat yellow
-  color: petalPaint([128, 62, 4], [214, 146, 12], [232, 172, 34], 30), center: "disc",
-  jitter: { tilt: 0.20, phi: 4, width: 0.18, droop: [-0.02, 0.12], twist: 0.35, tone: [0.78, 1.06], grooves: 0.22 },
-  disc: { radius: 0.27, dome: 0.035, inner: [26, 14, 6], outer: [74, 42, 14], rim: [150, 98, 22], spiral: true,
+  // like the reference photos: ~20 broad, long, pointed petals in bright lemon-gold around a small
+  // dark disc (about a third of the flower) with a golden-brown ring; petals flare out, tips curl a little
+  material: SUN_M, petals: 20, length: 0.54, widths: [0.088, 0.080], freckles: [0, 0], dew: 0,
+  shapePow: 1.0, base: 0.19, rise: 1.80, sizes: [0.84, 0.96],
+  color: petalPaint([176, 104, 6], [230, 178, 18], [242, 198, 46], 26), center: "disc",
+  jitter: { tilt: 0.22, phi: 5, width: 0.16, droop: [-0.02, 0.10], twist: 0.40, tone: [0.82, 1.04], grooves: 0.18,
+    rise: [1.70, 2.00] },
+  disc: { radius: 0.20, dome: 0.04, inner: [24, 14, 6], outer: [70, 40, 12], rim: [156, 104, 24], spiral: true,
     bracts: [[66, 112, 40], [30, 70, 24]] },
-  closed: [10, 5, 0, -5, -10, -14], opened: [[70, 80, 90, 98, 106, 116], [64, 74, 84, 92, 100, 110]],
+  closed: [10, 5, 0, -5, -10, -14], opened: [[72, 82, 90, 96, 100, 106], [66, 76, 86, 92, 96, 102]],
 };
 const DAISY = {
   material: DAISY_M, petals: 16, length: 0.30, widths: [0.050, 0.046], freckles: [0, 0], dew: 0,
@@ -904,7 +906,9 @@ class Hero {
       });
     }
     this.frames = axes.map((a) => flowerFrame(a, rng.uniform(0, TAU)));
-    this.origins = axes.map((a) => [DOME[0] + a[0] * spec.rise, DOME[1] + a[1] * spec.rise, DOME[2] + a[2] * spec.rise]);
+    // jitter.rise: heads stand at different heights, so neighbours read as separate flowers
+    const rises = axes.map(() => (this.jitter && spec.jitter.rise ? this.jitter.uniform(...spec.jitter.rise) : spec.rise));
+    this.origins = axes.map((a, i) => [DOME[0] + a[0] * rises[i], DOME[1] + a[1] * rises[i], DOME[2] + a[2] * rises[i]]);
     this.size = rng.uniforms(spec.sizes[0], spec.sizes[1], this.count);
     this.offset = rng.uniforms(0, TAU, this.count);
 
@@ -1223,7 +1227,7 @@ const BOUQUETS = {
   sunflowers: {
     label: "Sunflowers", title: "Sunflowers & baby's breath", hero: SUNFLOWER, seed: 23,
     // heads close together, baby's breath tucked into the gaps between them
-    rings: [[1, 0, 0], [6, 38, 30], [10, 72, 0]], heroClear: 0.30, fillGap: 0.30, breath: true, breathGap: 0.11,
+    rings: [[1, 0, 0], [5, 44, 30], [7, 80, 0]], heroClear: 0.36, fillGap: 0.30, breath: true, breathGap: 0.11,
     fill: { kind: "none" },
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
     butterfly: [[255, 196, 80], [232, 112, 12], [26, 16, 10]],      // monarch
