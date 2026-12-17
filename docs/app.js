@@ -752,7 +752,7 @@ const BLOSSOM = {
 const SUNFLOWER = {
   // two rings of broad ray petals that droop a little at the tips, around a dark spiral seed disc
   material: SUN_M, petals: 26, length: 0.44, widths: [0.090, 0.084], freckles: [0, 0], dew: 0,
-  shapePow: 1.15, base: 0.25, rise: 1.80, sizes: [0.84, 1.0],
+  shapePow: 1.15, base: 0.25, rise: 1.80, sizes: [0.76, 0.88],
   // deep golds (not pure yellow) so lit petals keep their shading instead of clipping to flat yellow
   color: petalPaint([128, 62, 4], [214, 146, 12], [232, 172, 34], 30), center: "disc",
   jitter: { tilt: 0.20, phi: 4, width: 0.18, droop: [-0.02, 0.12], twist: 0.35, tone: [0.78, 1.06], grooves: 0.22 },
@@ -1222,7 +1222,8 @@ const BOUQUETS = {
   },
   sunflowers: {
     label: "Sunflowers", title: "Sunflowers & baby's breath", hero: SUNFLOWER, seed: 23,
-    rings: [[1, 0, 0], [5, 48, 36], [7, 86, 0]], heroClear: 0.36, fillGap: 0.30, breath: true, breathGap: 0.15,
+    // heads close together, baby's breath tucked into the gaps between them
+    rings: [[1, 0, 0], [6, 38, 30], [10, 72, 0]], heroClear: 0.30, fillGap: 0.30, breath: true, breathGap: 0.11,
     fill: { kind: "none" },
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
     butterfly: [[255, 196, 80], [232, 112, 12], [26, 16, 10]],      // monarch
