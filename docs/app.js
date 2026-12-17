@@ -62,7 +62,7 @@ const KEY_LIGHT = unit([-0.50, 0.68, 0.54]);
 const RIM_LIGHT = unit([0.80, 0.35, 0.10]);
 //               none lily stam rose leaf papr ribn wing dew  brth disc sun  daisy blsm tulp orch
 const SHINE   = [0, 0.13, 0.25, 0.04, 0.12, 0.10, 0.38, 0.30, 0.20, 0.10, 0.05, 0.08, 0.12, 0.15, 0.14, 0.16];
-const AMBIENT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.36, 0.56, 0.56, 0.52, 0.56];
+const AMBIENT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.36, 0.56, 0.44, 0.52, 0.56];
 const STEPS = 320;
 
 /* ---------------- math helpers ---------------- */
@@ -725,9 +725,11 @@ const LILY = {
   closed: [24, 14, 4, -4, -10, -15], opened: [[22, 38, 56, 76, 108, 158], [26, 43, 64, 88, 124, 176]],
 };
 const BLOSSOM = {
+  // sits above the rose tops (rise) so rose petals never poke through; soft white keeps its shading
   material: BLOSSOM_M, petals: 5, length: 0.62, widths: [0.30, 0.28], freckles: [0, 0], dew: 2,
-  shapePow: 1.7, base: 0.05, rise: 1.68, sizes: [0.92, 1.08],
-  color: petalPaint([214, 224, 150], [255, 253, 250], [246, 244, 255], 14), center: "disc",
+  shapePow: 1.7, base: 0.05, rise: 1.98, sizes: [0.92, 1.08],
+  color: petalPaint([176, 192, 120], [232, 230, 226], [224, 224, 236], 14), center: "disc",
+  jitter: { tilt: 0.25, phi: 6, width: 0.12, droop: [0.0, 0.07], twist: 0.30, tone: [0.84, 1.02] },
   disc: { radius: 0.075, dome: 0.035, inner: [214, 170, 40], outer: [250, 214, 90] },
   closed: [8, 4, 0, -4, -8, -10], opened: [[35, 50, 64, 78, 92, 104], [38, 53, 67, 81, 95, 107]],
 };
@@ -1184,7 +1186,7 @@ const BOUQUETS = {
   },
   blue: {
     label: "Blue roses", title: "Blue roses & white blossoms", hero: BLOSSOM, seed: 11,
-    rings: [[3, 24, 30], [6, 64, 0]], heroClear: 0.26, fillGap: 0.40, breath: true,
+    rings: [[3, 24, 30], [6, 64, 0]], heroClear: 0.36, fillGap: 0.40, breath: true,
     fill: { kind: "roses", palettes: [[ROSE_BLUE, ROSE_BLUE_DARK], [ROSE_SKY, ROSE_SKY_DARK]], ratio: 0.30 },
     paper: [[236, 240, 250], [70, 86, 136], [255, 255, 255]], ribbon: [[250, 250, 255], [118, 132, 180]],
   },
@@ -1209,9 +1211,10 @@ const BOUQUETS = {
     paper: [[186, 234, 238], [62, 142, 152], [228, 250, 252]], ribbon: [[250, 255, 255], [150, 192, 198]],
   },
   red: {
+    // a full dome of spiral roses (the same rose as between the lilies), deep red and crimson
     label: "Red roses", title: "All red roses", hero: OPEN_ROSE, seed: 53,
-    rings: [[3, 24, 30], [6, 62, 0]], heroClear: 0.30, fillGap: 0.40, breath: false,
-    fill: { kind: "roses", palettes: [[[226, 40, 52], [90, 6, 18]], [[196, 24, 48], [70, 4, 16]]], ratio: 0.40 },
+    rings: [], heroClear: 0.30, fillGap: 0.38, breath: false,
+    fill: { kind: "roses", palettes: [[[214, 30, 44], [72, 4, 14]], [[184, 18, 40], [56, 2, 12]]], ratio: 0.45 },
     paper: [[150, 150, 158], [38, 38, 46], [214, 186, 126]], ribbon: [[236, 64, 74], [112, 16, 28]],
   },
 };
@@ -1280,8 +1283,14 @@ class Scene {
     this.chunkPaper = Uint8Array.from(chunks, (c) => (c.count && this.material[c.start] === PAPER_M ? 1 : 0));
     this.ranges = new Int32Array(this.nChunks * 2);
     this.detail = 1.0;
-    const hi = Math.min(CLOSEUP_HERO, H.count - 1), f = H.frames[hi], o = H.origins[hi], up = 0.37 * bouquet.hero.length;
-    this.heroPoint = [o[0] + f[3] * up, o[1] + f[4] * up, o[2] + f[5] * up];
+    if (H.count) {
+      const hi = Math.min(CLOSEUP_HERO, H.count - 1), f = H.frames[hi], o = H.origins[hi], up = 0.37 * bouquet.hero.length;
+      this.heroPoint = [o[0] + f[3] * up, o[1] + f[4] * up, o[2] + f[5] * up];
+    } else {
+      // no blooming flowers (all roses): the close-up visits a rose about 60 degrees down the dome
+      const d = place.fill.reduce((a, b) => (Math.abs(b[1] - 0.5) < Math.abs(a[1] - 0.5) ? b : a));
+      this.heroPoint = [DOME[0] + d[0] * 1.95, DOME[1] + d[1] * 1.95, DOME[2] + d[2] * 1.95];
+    }
 
     // Python _intro_plan: the wrap climbs in first, hero flowers last and twice as dense in dust
     const plan = new Float32Array(this.bouquet), weight = new Float32Array(this.bouquet);
@@ -1540,6 +1549,7 @@ class Scene {
     const out = this.cellColor;
     let bloomMean = 0;
     for (let i = 0; i < H.count; i++) bloomMean += bloom[i] / H.count;
+    if (!H.count) bloomMean = smoothstep(BLOOM_START, BLOOM_END, t);
     const filled = (r, c) => (r < 0 || c < 0 || r >= rows || c >= cols ? 99 : Number.isFinite(near[r * cols + c]) ? near[r * cols + c] : 99);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = r * cols + c, k = Math.max(cnt[i], 1);
