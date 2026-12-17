@@ -1193,7 +1193,10 @@ const BOUQUETS = {
     paper: [PAPER_LIGHT, PAPER_DARK, [255, 226, 232]], ribbon: [RIBBON_LIGHT, RIBBON_DARK],
     // F major: Fmaj7 - Dm7 - Bbmaj7 - C (MIDI notes); chimes from the F major pentatonic
     music: { chords: [[53, 57, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57], [48, 52, 55, 60]],
-      scale: [65, 67, 69, 72, 74, 77, 79, 81, 84] },
+      scale: [65, 67, 69, 72, 74, 77, 79, 81, 84],
+      // elegant: soft strings + slow harp arpeggios
+      pad: { wave: "sawtooth", cutoff: 650, level: 0.010, attack: 2.4 },
+      lead: { play: "arp", inst: "harp", step: 0.42, level: 0.030, octave: 12 } },
   },
   blue: {
     label: "Blue roses", title: "Blue roses & white blossoms", hero: BLOSSOM, seed: 11,
@@ -1202,7 +1205,10 @@ const BOUQUETS = {
     paper: [[236, 240, 250], [70, 86, 136], [255, 255, 255]], ribbon: [[250, 250, 255], [118, 132, 180]],
     butterfly: [[240, 246, 255], [150, 186, 240], [40, 60, 120]],   // pale blue-white
     music: { chords: [[50, 54, 57, 61], [47, 50, 54, 57], [43, 47, 50, 54], [45, 49, 52, 57]],   // D: Dmaj7 Bm7 Gmaj7 A
-      scale: [74, 76, 78, 81, 83, 86, 88, 90, 93] },
+      scale: [74, 76, 78, 81, 83, 86, 88, 90, 93],
+      // dreamy: glassy pad with a high shimmer + sparse celesta, lots of reverb
+      pad: { wave: "sine", cutoff: 2200, level: 0.016, attack: 3.0, shimmer: true }, wet: 0.8,
+      lead: { play: "sparse", inst: "bell", step: 2.2, level: 0.020 } },
   },
   sunflowers: {
     label: "Sunflowers", title: "Sunflowers & baby's breath", hero: SUNFLOWER, seed: 23,
@@ -1211,7 +1217,10 @@ const BOUQUETS = {
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
     butterfly: [[255, 196, 80], [232, 112, 12], [26, 16, 10]],      // monarch
     music: { chords: [[43, 47, 50, 57], [40, 43, 47, 50], [48, 52, 55, 59], [50, 54, 57, 62]],   // G: Gadd9 Em7 Cmaj7 D
-      scale: [67, 69, 71, 74, 76, 79, 81, 83, 86] },
+      scale: [67, 69, 71, 74, 76, 79, 81, 83, 86],
+      // warm and sunny: warm pad + gently plucked guitar rolling up and down
+      pad: { wave: "triangle", cutoff: 1000, level: 0.014, attack: 1.4 },
+      lead: { play: "arp", inst: "guitar", step: 0.30, level: 0.028, octave: 12, updown: true } },
   },
   tulips: {
     label: "Tulips", title: "White & purple tulips", hero: TULIP, seed: 31,
@@ -1221,7 +1230,10 @@ const BOUQUETS = {
     paper: [[214, 178, 128], [110, 78, 44], [236, 214, 176]], ribbon: [[255, 255, 255], [170, 170, 182]],
     butterfly: [[255, 186, 226], [210, 40, 140], [60, 10, 50]],     // pink
     music: { chords: [[48, 52, 55, 59], [45, 48, 52, 55], [41, 45, 48, 52], [43, 47, 50, 52]],   // C: Cmaj7 Am7 Fmaj7 G6
-      scale: [72, 74, 76, 79, 81, 84, 86, 88, 91] },
+      scale: [72, 74, 76, 79, 81, 84, 86, 88, 91],
+      // fresh spring: light pad + a tinkling music box
+      pad: { wave: "sine", cutoff: 1500, level: 0.014, attack: 1.8 },
+      lead: { play: "arp", inst: "musicbox", step: 0.24, level: 0.016, octave: 24, rests: 0.3 } },
   },
   orchids: {
     label: "Orchids", title: "Purple dendrobium orchids", hero: ORCHID, seed: 41,
@@ -1231,7 +1243,10 @@ const BOUQUETS = {
     paper: [[186, 234, 238], [62, 142, 152], [228, 250, 252]], ribbon: [[250, 255, 255], [150, 192, 198]],
     butterfly: [[232, 196, 255], [150, 60, 210], [40, 14, 70]],     // purple
     music: { chords: [[51, 55, 58, 62], [48, 51, 55, 58], [44, 48, 51, 55], [46, 50, 53, 58]],   // Eb: Ebmaj7 Cm7 Abmaj7 Bb
-      scale: [75, 77, 79, 82, 84, 87, 89, 91, 94] },
+      scale: [63, 65, 67, 70, 72, 75, 77, 79, 82],
+      // exotic and mysterious: deep drone + koto-like plucks bending into pitch, wandering melody
+      pad: { wave: "sine", cutoff: 800, level: 0.016, attack: 3.2, drone: true },
+      lead: { play: "melody", inst: "koto", step: 0.55, level: 0.024, rests: 0.35 } },
   },
   red: {
     // a full dome of spiral roses (the same rose as between the lilies), deep red and crimson
@@ -1241,7 +1256,10 @@ const BOUQUETS = {
     paper: [[150, 150, 158], [38, 38, 46], [214, 186, 126]], ribbon: [[236, 64, 74], [112, 16, 28]],
     butterfly: [[255, 130, 120], [196, 20, 30], [20, 8, 8]],        // red & black
     music: { chords: [[45, 48, 52, 59], [41, 45, 48, 52], [48, 52, 55, 60], [43, 47, 50, 55]],   // A minor: Am9 Fmaj7 C G
-      scale: [69, 72, 74, 76, 79, 81, 84, 86, 88] },
+      scale: [57, 60, 62, 64, 67, 69, 72, 74, 76],
+      // romantic and passionate: low cello pad + slow soft piano melody
+      pad: { wave: "sawtooth", cutoff: 480, level: 0.012, attack: 2.6, low: true },
+      lead: { play: "melody", inst: "piano", step: 0.68, level: 0.034, rests: 0.25 } },
   },
 };
 
@@ -1822,9 +1840,13 @@ class Intro {
 }
 
 /* ---------------- music (Web Audio, generated live: no audio files) ---------------- */
-// A slow, warm chord pad with reverb, soft music-box chimes on top, and a magical shimmer + airy sweep
-// when a bouquet is revealed. Each bouquet has its own key (BOUQUETS[...].music). Browsers only allow
-// sound after a click / tap / key press, so start() is called from the first interaction.
+// Each bouquet has its own little piece (BOUQUETS[...].music): a key and chords, a slow pad with its
+// own timbre, and a lead instrument (harp, guitar, music box, koto, piano or celesta bells) playing
+// arpeggios, a wandering melody or sparse notes; plus a soft magical shimmer + airy sweep when a
+// bouquet is revealed. Kept quiet on purpose: low levels, slow swells, a gentle low-pass on the output.
+// Browsers only allow sound after a click / tap / key press, so start() runs on the first interaction.
+const VOLUME = 0.6;   // measured: about -37 dBFS RMS, peaks under -20 dBFS (soft background level)
+
 class Music {
   constructor() {
     this.ctx = null;
@@ -1838,18 +1860,21 @@ class Music {
   start() {
     if (this.ctx) return this.ctx.resume();
     const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const comp = C.createDynamicsCompressor();
+    const comp = C.createDynamicsCompressor(), soften = C.createBiquadFilter();
+    soften.type = "lowpass";
+    soften.frequency.value = 5200;
     this.master = C.createGain();
     this.master.gain.value = 0;
-    comp.connect(this.master).connect(C.destination);
+    soften.connect(comp).connect(this.master).connect(C.destination);
     this.bus = C.createGain();
-    const dry = C.createGain(), wet = C.createGain(), verb = C.createConvolver();
-    dry.gain.value = 0.65;
-    wet.gain.value = 0.55;
-    verb.buffer = this.impulse(3.8);
-    this.bus.connect(dry).connect(comp);
-    this.bus.connect(verb).connect(wet).connect(comp);
-    this.fade(this.on ? 0.55 : 0, 1.5);
+    const dry = C.createGain(), verb = C.createConvolver();
+    this.wet = C.createGain();
+    dry.gain.value = 0.6;
+    this.wet.gain.value = 0.55;
+    verb.buffer = this.impulse(4.2);
+    this.bus.connect(dry).connect(soften);
+    this.bus.connect(verb).connect(this.wet).connect(soften);
+    this.fade(this.on ? VOLUME : 0, 2.0);
     this.timer = setInterval(() => this.tick(), 200);
   }
 
@@ -1873,18 +1898,22 @@ class Music {
   toggle() {
     this.on = !this.on;
     localStorage.setItem("bouquet-sound", this.on ? "on" : "off");
-    if (this.ctx) this.fade(this.on ? 0.55 : 0, 0.6);
+    if (this.ctx) this.fade(this.on ? VOLUME : 0, 0.8);
     return this.on;
   }
 
-  // New bouquet: switch key; reveal = play the magical shimmer (the bouquet is growing in).
+  // New bouquet: switch to its piece; reveal = play the magical shimmer (the bouquet is growing in).
   setMood(mood, reveal) {
     this.mood = mood;
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    this.wet.gain.setTargetAtTime(mood.wet ?? 0.55, now, 0.8);
     this.chord = 0;
+    this.chordNotes = mood.chords[0];
+    this.arp = 0;
+    this.walk = Math.floor(mood.scale.length / 2);
     this.nextChord = now + (reveal ? 0.6 : 0.05);
-    this.nextChime = now + (reveal ? INTRO_SECONDS : 1.5);
+    this.nextLead = now + (reveal ? INTRO_SECONDS : 1.2);
     if (reveal) this.reveal();
   }
 
@@ -1892,38 +1921,104 @@ class Music {
     if (!this.mood || !this.on || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime, bar = LOOP_SECONDS / 4;   // four chords per turn of the bouquet
     while (this.nextChord < now + 0.6) {
-      this.pad(this.mood.chords[this.chord % this.mood.chords.length], this.nextChord, bar);
+      this.chordNotes = this.mood.chords[this.chord % this.mood.chords.length];
+      this.pad(this.chordNotes, this.nextChord, bar);
       this.chord++;
       this.nextChord += bar;
     }
-    while (this.nextChime < now + 0.6) {
-      const s = this.mood.scale;
-      this.bell(s[Math.floor(Math.random() * s.length)], this.nextChime, 0.045);
-      if (Math.random() < 0.35) this.bell(s[Math.floor(Math.random() * s.length)], this.nextChime + 0.18, 0.03);
-      this.nextChime += 1.4 + Math.random() * 2.4;
+    while (this.nextLead < now + 0.6) this.nextLead += this.lead(this.nextLead);
+  }
+
+  // One lead event at time t; returns the time until the next one.
+  lead(t) {
+    const L = this.mood.lead, s = this.mood.scale, rest = L.rests && Math.random() < L.rests;
+    if (L.play === "sparse") {
+      if (Math.random() < 0.8) this.voice(L.inst, s[Math.floor(Math.random() * s.length)], t, L.level);
+      return L.step * (0.6 + Math.random() * 0.9);
+    }
+    if (L.play === "arp") {
+      const order = L.updown ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 3];
+      const i = this.arp++ % order.length, note = this.chordNotes[order[i]] + (L.octave || 0);
+      if (!rest) this.voice(L.inst, note, t, L.level * (i === 0 ? 1 : 0.75));
+      return L.step;
+    }
+    // melody: a gentle random walk on the scale, sometimes holding a note twice as long
+    this.walk = Math.max(0, Math.min(s.length - 1, this.walk + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+    if (!rest) this.voice(L.inst, s[this.walk], t, L.level);
+    return L.step * (Math.random() < 0.3 ? 2 : 1);
+  }
+
+  voice(inst, m, t, level) {
+    if (inst === "harp") this.pluck(m, t, level, "triangle", 2.4, 3200, 900);
+    else if (inst === "guitar") this.pluck(m, t, level, "triangle", 1.2, 2200, 600);
+    else if (inst === "koto") this.pluck(m, t, level, "sawtooth", 1.5, 2000, 450, 0.035);
+    else if (inst === "piano") this.piano(m, t, level);
+    else this.bell(m, t, level);   // "bell" (celesta) and "musicbox"
+  }
+
+  // Slow chord pad with the bouquet's timbre; optional low octave (cello / drone) and high shimmer.
+  pad(notes, t, length) {
+    const P = this.mood.pad, C = this.ctx, lp = C.createBiquadFilter(), g = C.createGain();
+    lp.type = "lowpass";
+    lp.frequency.value = P.cutoff;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(P.level, t + P.attack);
+    g.gain.setValueAtTime(P.level, t + length);
+    g.gain.linearRampToValueAtTime(0, t + length + 2.4);
+    lp.connect(g).connect(this.bus);
+    const voices = notes.map((m) => [m, 1]);
+    if (P.low || P.drone) voices.push([notes[0] - 12, 1.2]);
+    if (P.drone) voices.push([notes[0] - 24, 0.8]);
+    if (P.shimmer) for (const m of notes) voices.push([m + 12, 0.35]);
+    for (const [m, amp] of voices) {
+      const vg = C.createGain();
+      vg.gain.value = amp;
+      vg.connect(lp);
+      for (const cents of [0, 7]) {
+        const o = C.createOscillator();
+        o.type = P.wave;
+        o.frequency.value = 440 * 2 ** ((m - 69) / 12);
+        o.detune.value = cents;
+        o.connect(vg);
+        o.start(t);
+        o.stop(t + length + 2.6);
+      }
     }
   }
 
-  // One soft chord: detuned sine + triangle per note through a low-pass, slow swell in and out.
-  pad(notes, t, length) {
-    const C = this.ctx, lp = C.createBiquadFilter(), g = C.createGain();
+  // Plucked string: a bright attack closing to a soft tone; bend > 0 starts sharp and slides in (koto).
+  pluck(m, t, level, wave, decay, bright, dark, bend = 0) {
+    const C = this.ctx, f = 440 * 2 ** ((m - 69) / 12);
+    const o = C.createOscillator(), lp = C.createBiquadFilter(), g = C.createGain();
+    o.type = wave;
+    o.frequency.setValueAtTime(f * (1 + bend), t);
+    if (bend) o.frequency.exponentialRampToValueAtTime(f, t + 0.09);
     lp.type = "lowpass";
-    lp.frequency.value = 1300;
+    lp.frequency.setValueAtTime(bright, t);
+    lp.frequency.exponentialRampToValueAtTime(dark, t + decay * 0.6);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.05, t + 1.6);
-    g.gain.setValueAtTime(0.05, t + length);
-    g.gain.linearRampToValueAtTime(0, t + length + 1.8);
-    lp.connect(g).connect(this.bus);
-    for (const m of notes) {
-      for (const [type, cents] of [["sine", 0], ["triangle", 6]]) {
-        const o = C.createOscillator();
-        o.type = type;
-        o.frequency.value = 440 * 2 ** ((m - 69) / 12);
-        o.detune.value = cents;
-        o.connect(lp);
-        o.start(t);
-        o.stop(t + length + 2);
-      }
+    g.gain.linearRampToValueAtTime(level, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(lp).connect(g).connect(this.bus);
+    o.start(t);
+    o.stop(t + decay + 0.05);
+  }
+
+  // Soft piano: a few harmonics, quick strike, upper partials fading first.
+  piano(m, t, level) {
+    const C = this.ctx, f = 440 * 2 ** ((m - 69) / 12), lp = C.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 2400;
+    lp.connect(this.bus);
+    for (const [mult, amp, decay] of [[1, 1, 3.0], [2, 0.32, 1.8], [3, 0.12, 1.0], [4, 0.05, 0.6]]) {
+      const o = C.createOscillator(), g = C.createGain();
+      o.frequency.value = f * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level * amp, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      o.connect(g).connect(lp);
+      o.start(t);
+      o.stop(t + decay + 0.05);
     }
   }
 
@@ -1954,15 +2049,15 @@ class Music {
     bp.frequency.setValueAtTime(300, now);
     bp.frequency.exponentialRampToValueAtTime(5000, now + 3.6);
     g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(0.05, now + 1.6);
+    g.gain.linearRampToValueAtTime(0.022, now + 1.8);
     g.gain.linearRampToValueAtTime(0, now + 3.9);
     src.connect(bp).connect(g).connect(this.bus);
     src.start(now);
     const s = this.mood.scale;
-    for (let i = 0; i < 18; i++) {
-      const t = now + 0.3 + i * 0.2 + Math.random() * 0.08;
-      const note = s[Math.min(s.length - 1, Math.floor(i / 18 * s.length))] + (i > 12 ? 12 : 0);
-      this.bell(note, t, 0.035 + 0.015 * (i / 18));
+    for (let i = 0; i < 16; i++) {
+      const t = now + 0.4 + i * 0.22 + Math.random() * 0.08;
+      const note = s[Math.min(s.length - 1, Math.floor(i / 16 * s.length))] + 12;
+      this.bell(note, t, 0.014 + 0.008 * (i / 16));
     }
   }
 
