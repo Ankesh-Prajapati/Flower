@@ -61,8 +61,8 @@ const DOME = [0, -0.45, 0];
 const KEY_LIGHT = unit([-0.50, 0.68, 0.54]);
 const RIM_LIGHT = unit([0.80, 0.35, 0.10]);
 //               none lily stam rose leaf papr ribn wing dew  brth disc sun  daisy blsm tulp orch
-const SHINE   = [0, 0.13, 0.25, 0.04, 0.12, 0.10, 0.38, 0.30, 0.20, 0.10, 0.05, 0.12, 0.12, 0.15, 0.14, 0.16];
-const AMBIENT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.52, 0.56, 0.56, 0.52, 0.56];
+const SHINE   = [0, 0.13, 0.25, 0.04, 0.12, 0.10, 0.38, 0.30, 0.20, 0.10, 0.05, 0.08, 0.12, 0.15, 0.14, 0.16];
+const AMBIENT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.36, 0.56, 0.56, 0.52, 0.56];
 const STEPS = 320;
 
 /* ---------------- math helpers ---------------- */
@@ -733,10 +733,12 @@ const BLOSSOM = {
 };
 const SUNFLOWER = {
   // two rings of broad ray petals that droop a little at the tips, around a dark spiral seed disc
-  material: SUN_M, petals: 26, length: 0.50, widths: [0.096, 0.090], freckles: [0, 0], dew: 0,
-  shapePow: 1.15, base: 0.27, rise: 1.80, sizes: [0.94, 1.06],
-  color: petalPaint([196, 112, 8], [252, 192, 20], [255, 214, 64], 30), center: "disc",
-  disc: { radius: 0.30, dome: 0.035, inner: [26, 14, 6], outer: [74, 42, 14], rim: [150, 98, 22], spiral: true,
+  material: SUN_M, petals: 26, length: 0.44, widths: [0.090, 0.084], freckles: [0, 0], dew: 0,
+  shapePow: 1.15, base: 0.25, rise: 1.80, sizes: [0.84, 1.0],
+  // deep golds (not pure yellow) so lit petals keep their shading instead of clipping to flat yellow
+  color: petalPaint([128, 62, 4], [214, 146, 12], [232, 172, 34], 30), center: "disc",
+  jitter: { tilt: 0.20, phi: 4, width: 0.18, droop: [-0.02, 0.12], twist: 0.35, tone: [0.78, 1.06], grooves: 0.22 },
+  disc: { radius: 0.27, dome: 0.035, inner: [26, 14, 6], outer: [74, 42, 14], rim: [150, 98, 22], spiral: true,
     bracts: [[66, 112, 40], [30, 70, 24]] },
   closed: [10, 5, 0, -5, -10, -14], opened: [[70, 80, 90, 98, 106, 116], [64, 74, 84, 92, 100, 110]],
 };
@@ -790,8 +792,11 @@ function discGeometry(disc, spacing) {
   for (let i = 0; i < n; i++) {
     const q = Math.sqrt((i + 0.5) / n), r = R * q, a = GOLDEN * i;
     const slope = 2 * disc.dome * q / R;
-    pos.push(r * Math.cos(a), 0.02 + disc.dome * (1 - q * q), r * Math.sin(a));
-    nrm.push(...unit([slope * Math.cos(a), 1, slope * Math.sin(a)]));
+    // disc.rim: the open florets at the edge stand up in a ring; each seed is a small bump (normal jitter)
+    const ridge = disc.rim ? 0.03 * Math.exp(-(((q - 0.9) / 0.08) ** 2)) : 0;
+    const bump = disc.spiral ? 0.45 : 0;
+    pos.push(r * Math.cos(a), 0.02 + disc.dome * (1 - q * q) + ridge, r * Math.sin(a));
+    nrm.push(...unit([slope * Math.cos(a) + bump * Math.cos(i * 2.4), 1, slope * Math.sin(a) + bump * Math.sin(i * 3.7)]));
     let c = mix(disc.inner, disc.outer, smoothstep(0.25, 1.0, q));
     if (disc.ring) c = mix(c, disc.ring, Math.exp(-(((q - 0.22) / 0.08) ** 2)));
     if (disc.rim) c = mix(c, disc.rim, smoothstep(0.74, 0.92, q));
@@ -868,6 +873,16 @@ class Hero {
     this.spec = spec;
     spacing *= spec.coarser ?? 1;   // bouquets with many heads use fewer points per head
     this.count = axes.length;
+    // spec.jitter: per-head tilt and per-petal droop/twist/size/shade from their own generator,
+    // so flowers without it (the Python lilies) still replay exactly
+    this.jitter = spec.jitter ? new Rng(97 + axes.length) : null;
+    if (this.jitter) {
+      axes = axes.map((a) => {
+        const side = unit(cross(a, [0.3, 0.9, 0.1])), up = cross(a, side), t = spec.jitter.tilt;
+        const u = this.jitter.uniform(-t, t), w = this.jitter.uniform(-t, t);
+        return unit([a[0] + side[0] * u + up[0] * w, a[1] + side[1] * u + up[1] * w, a[2] + side[2] * u + up[2] * w]);
+      });
+    }
     this.frames = axes.map((a) => flowerFrame(a, rng.uniform(0, TAU)));
     this.origins = axes.map((a) => [DOME[0] + a[0] * spec.rise, DOME[1] + a[1] * spec.rise, DOME[2] + a[2] * spec.rise]);
     this.size = rng.uniforms(spec.sizes[0], spec.sizes[1], this.count);
@@ -947,8 +962,13 @@ class Hero {
   lengthOf(kind) { return this.spec.lengths ? this.spec.lengths[kind] : this.spec.length; }
 
   petal(flower, k, rng, spacing) {
-    const spec = this.spec, kind = this.kindOf(k), width = spec.widths[kind], length = this.lengthOf(kind);
+    const spec = this.spec, kind = this.kindOf(k), length = this.lengthOf(kind);
     this.wavePhase = rng.uniform(0, TAU);
+    const J = spec.jitter, jr = this.jitter;
+    const scale = J ? jr.uniform(1 - J.width, 1 + J.width) : 1, droop = J ? jr.uniform(...J.droop) : 0;
+    const twist = J ? jr.uniform(-J.twist, J.twist) : 0, tone = J ? jr.uniform(...J.tone) : 1;
+    this.phiShift = J ? rad(jr.uniform(-J.phi, J.phi)) : 0;
+    const width = spec.widths[kind] * scale;
     const ns = trunc(length / spacing), nv = Math.max(7, trunc(2 * width / spacing));
     const S = linspace(0, 1, ns), V = linspace(-1, 1, nv), n = ns * nv;
     const freckles = spec.freckles[kind];
@@ -972,7 +992,16 @@ class Hero {
         tiltS += 0.9 * peak * ds / fsize[best];
         color = mix(color, LILY_SPOT, 0.92 * Math.min(1.25 * peak, 1));
       }
-      this.store(p, i * nv + j, s, v * shape * width, lift, tiltV, tiltS, color);
+      const across = v * shape * width;
+      if (J) {
+        // droop bends the petal back towards its tip, twist rolls it; normals follow (tilt = -slope)
+        lift += droop * s * s + twist * across * s;
+        tiltS -= 2 * droop * s / length;
+        tiltV -= twist * s;
+        if (J.grooves) tiltV += J.grooves * Math.sin(v * Math.PI * 4);   // fine lengthwise grooves
+        color = [color[0] * tone, color[1] * tone, color[2] * tone];
+      }
+      this.store(p, i * nv + j, s, across, lift, tiltV, tiltS, color);
     }
     return p;
   }
@@ -1010,7 +1039,7 @@ class Hero {
   }
 
   part(flower, k, n, material, order) {
-    const phi = this.phiOf(k);
+    const phi = this.phiOf(k) + (this.phiShift || 0);
     return { n, material, order, row: flower * 2 + this.kindOf(k), cos: Math.cos(phi), sin: Math.sin(phi),
       key: new Int32Array(n), across: new Float32Array(n), lift: new Float32Array(n),
       tv: new Float32Array(n), ts: new Float32Array(n), color: new Float32Array(n * 3) };
@@ -1161,7 +1190,7 @@ const BOUQUETS = {
   },
   sunflowers: {
     label: "Sunflowers", title: "Sunflowers & baby's breath", hero: SUNFLOWER, seed: 23,
-    rings: [[1, 0, 0], [5, 50, 36]], heroClear: 0.42, fillGap: 0.30, breath: true, breathGap: 0.16,
+    rings: [[1, 0, 0], [5, 48, 36], [7, 86, 0]], heroClear: 0.36, fillGap: 0.30, breath: true, breathGap: 0.15,
     fill: { kind: "none" },
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
   },
