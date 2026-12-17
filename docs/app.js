@@ -466,18 +466,24 @@ function roseVisibility(spacing) {
 // hole: the leaf dome is left open around each filler flower (no hole when there are no fillers).
 function buildLeaves(points, rng, spacing, fillDirs, heroDirs, hole = 0.20) {
   const count = trunc(TAU * 2 * 1.56 ** 2 / (1.3 * spacing) ** 2);
-  const dirs = [], cols = [], nearest = [];
+  const dirs = [], cols = [], nearest = [], leafNrm = [], leafLift = [];
   for (let i = 0; i < count; i++) {
     const h = 1 - 2 * (i + 0.5) / count;
     if (!(h > -0.37)) continue;
     const t = GOLDEN * i, ring = Math.sqrt(1 - h * h);
     const d = [ring * Math.sin(t), h, ring * Math.cos(t)];
     const turn = Math.atan2(d[0], d[2]), polar = Math.acos(d[1]);
-    const tone = 0.28 + 0.22 * Math.sin(9 * turn + 14 * polar) * Math.sin(17 * polar - 4 * turn);
+    // web: foliage texture, so the dome reads as layered leaves where it shows between flowers:
+    // leaf-sized ripples tilt the normals and lift the surface, with extra light/dark leaf tones
+    const a1 = Math.sin(31 * turn + 7 * polar) * Math.sin(29 * polar + 11 * turn);
+    const a2 = Math.sin(23 * turn - 19 * polar), a3 = Math.cos(37 * polar - 13 * turn);
+    const tone = 0.28 + 0.22 * Math.sin(9 * turn + 14 * polar) * Math.sin(17 * polar - 4 * turn) + 0.16 * a1 + 0.08 * a2;
     const c = mix(LEAF_DARK, LEAF_LIGHT, tone);
     let best = 0, bestDot = -Infinity;
     fillDirs.forEach((r, k) => { const v = dot(d, r); if (v > bestDot) { bestDot = v; best = k; } });
     dirs.push(d); cols.push([c[0] * 0.6, c[1] * 0.6, c[2] * 0.6]); nearest.push(best);
+    leafNrm.push(unit([d[0] + 0.45 * a2, d[1] + 0.45 * a3, d[2] + 0.45 * a1]));
+    leafLift.push(0.035 * (a1 + 0.5 * a2));
   }
   const limit = hole > 0 ? Math.cos(hole) : Infinity;
   fillDirs.forEach((axis, k) => {
@@ -488,8 +494,8 @@ function buildLeaves(points, rng, spacing, fillDirs, heroDirs, hole = 0.20) {
     pick.forEach((i, j) => {
       const d = dirs[i];
       for (let a = 0; a < 3; a++) {
-        pos[j * 3 + a] = DOME[a] + d[a] * 1.56;
-        nrm[j * 3 + a] = d[a];
+        pos[j * 3 + a] = DOME[a] + d[a] * (1.56 + leafLift[i]);
+        nrm[j * 3 + a] = leafNrm[i][a];
         col[j * 3 + a] = cols[i][a];
       }
     });
@@ -765,7 +771,7 @@ const DAISY = {
 const TULIP = {
   // egg-shaped heads: petals flare from the base, then curve back in at the tip (like the reference photo)
   material: TULIP_M, petals: 6, length: 0.56, widths: [0.27, 0.25], freckles: [0, 0], dew: 1,
-  shapePow: 1.5, base: 0.05, rise: 1.92, sizes: [0.90, 1.10], coarser: 1.6,
+  shapePow: 1.5, base: 0.05, rise: 1.92, sizes: [0.98, 1.16], coarser: 1.6,
   jitter: { tilt: 0.22, phi: 5, width: 0.10, droop: [-0.03, 0.02], twist: 0.22, tone: [0.84, 1.04] },
   palette: [
     petalPaint([170, 188, 140], [232, 232, 226], [242, 242, 238], 10), // soft white (keeps its shading)
@@ -777,7 +783,7 @@ const TULIP = {
 const ORCHID = {
   // dendrobium orchid: kind 0 = three sepals (top + lower pair), kind 1 = two slightly broader petals
   // to the sides, all magenta-purple fading to white at the base; deep magenta lip with a pale throat
-  material: ORCHID_M, length: 0.40, lengths: [0.40, 0.38], widths: [0.12, 0.17], shapePows: [1.3, 1.6],
+  material: ORCHID_M, length: 0.44, lengths: [0.44, 0.42], widths: [0.13, 0.19], shapePows: [1.3, 1.6],
   layout: [[90, 0], [218, 0], [322, 0], [18, 1], [162, 1]],
   freckles: [0, 0], dew: 0, base: 0.05, rise: 1.80, sizes: [0.88, 1.10], coarser: 1.25,
   jitter: { tilt: 0.35, phi: 6, width: 0.12, droop: [0.0, 0.06], twist: 0.35, tone: [0.84, 1.05] },
@@ -1241,8 +1247,9 @@ const BOUQUETS = {
   },
   orchids: {
     label: "Orchids", title: "Purple dendrobium orchids", hero: ORCHID, seed: 41,
-    rings: [[3, 18, 30], [8, 40, 0], [11, 62, 16], [12, 82, 0]], heroClear: 0.14, fillGap: 0.20,
-    breath: true, breathGap: 0.30, buds: true,
+    // densely packed like a florist's orchid bouquet: flowers cover the dome, a few leaves and buds between
+    rings: [[4, 13, 30], [9, 30, 0], [13, 47, 14], [16, 64, 0], [17, 81, 10]], heroClear: 0.11, fillGap: 0.30,
+    breath: true, breathGap: 0.45, buds: true,
     fill: { kind: "blades", length: [0.55, 0.85], width: [0.11, 0.16] },
     paper: [[186, 234, 238], [62, 142, 152], [228, 250, 252]], ribbon: [[250, 255, 255], [150, 192, 198]],
     butterfly: [[232, 196, 255], [150, 60, 210], [40, 14, 70]],     // purple
