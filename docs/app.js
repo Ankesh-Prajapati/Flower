@@ -16,7 +16,10 @@ const INTRO_TURNS = 1.3, INTRO_GLOW = 0.14, BLOOM_START = 0.52, BLOOM_END = 1.0;
 const ROSE_SIZE = 0.43, LEAF_COUNT = 26, BREATH = 0.05;
 const BUTTERFLY_SPAN = 1.35, BUTTERFLY_FLAPS = 30;
 
-const CLOSEUP_HERO = 1, CLOSEUP_ZOOM = 2.3, CLOSEUP_TIMES = [0.16, 0.42, 0.62, 0.88], CLOSEUP_SLOWDOWN = 0.62;
+const CLOSEUP_ZOOM = 2.3, CLOSEUP_TIMES = [0.16, 0.42, 0.62, 0.88], CLOSEUP_SLOWDOWN = 0.62;
+// web: the close-up frames the flower dome (on the rotation axis, so it never drifts) and zooms only
+// until the dome fills ~90% of the shorter side of the screen; CLOSEUP_ZOOM stays the point density
+const FOCUS = [0, 0.5, 0], DOME_SPAN = 5.0, FILL = 0.9, MAX_CLOSEUP = 1.75;
 const CAMERA_TILT = 30.0, CAMERA_DISTANCE = 17.0, VIEW_WIDTH = 6.7, CENTER_HEIGHT = 1.05;
 const FIT_WIDTH = 7.2;      // web: world units kept visible across (a bit over VIEW_WIDTH so phones never clip the wrap)
 const VIEW_HEIGHT = 9.6;    // web: world units kept visible vertically, so wide screens fit the whole bouquet
@@ -1328,14 +1331,6 @@ class Scene {
     this.chunkPaper = Uint8Array.from(chunks, (c) => (c.count && this.material[c.start] === PAPER_M ? 1 : 0));
     this.ranges = new Int32Array(this.nChunks * 2);
     this.detail = 1.0;
-    if (H.count) {
-      const hi = Math.min(CLOSEUP_HERO, H.count - 1), f = H.frames[hi], o = H.origins[hi], up = 0.37 * bouquet.hero.length;
-      this.heroPoint = [o[0] + f[3] * up, o[1] + f[4] * up, o[2] + f[5] * up];
-    } else {
-      // no blooming flowers (all roses): the close-up visits a rose about 60 degrees down the dome
-      const d = place.fill.reduce((a, b) => (Math.abs(b[1] - 0.5) < Math.abs(a[1] - 0.5) ? b : a));
-      this.heroPoint = [DOME[0] + d[0] * 1.95, DOME[1] + d[1] * 1.95, DOME[2] + d[2] * 1.95];
-    }
 
     // Python _intro_plan: the wrap climbs in first, hero flowers last and twice as dense in dust
     const plan = new Float32Array(this.bouquet), weight = new Float32Array(this.bouquet);
@@ -1374,6 +1369,7 @@ class Scene {
     this.k = unitPx * VIEW_WIDTH / WIDTH;
     this.cx = width / 2; this.cy = usable / 2;
     this.focal = unitPx * CAMERA_DISTANCE;
+    this.closeZoom = Math.min(MAX_CLOSEUP, Math.max(1.1, FILL * Math.min(width, usable) / unitPx / DOME_SPAN));
     const size = Math.max(6, Math.round(CHAR_SIZE * this.k));
     ctx.font = `bold ${size}px ${FONT}`;
     this.cellW = Math.max(1, Math.round(ctx.measureText("0").width));
@@ -1499,10 +1495,10 @@ class Scene {
       this.M.set(matMul(H.frames[l], T), l * 9);
       this.O.set(rowMul(H.origins[l], T), l * 3);
     }
-    const close = this.closeness(phase, t), zoom = CLOSEUP_ZOOM ** close;
-    const shift = (1.0 - 1.0 / zoom) / (1.0 - 1.0 / CLOSEUP_ZOOM);
-    const hero = rowMul(this.heroPoint, T);
-    const pan0 = hero[0] * shift, pan1 = -CENTER_HEIGHT * (1.0 - shift) + hero[1] * shift;
+    const close = this.closeness(phase, t), zoom = this.closeZoom ** close;
+    const shift = (1.0 - 1.0 / zoom) / (1.0 - 1.0 / this.closeZoom);
+    const focus = rowMul(FOCUS, T);
+    const pan0 = focus[0] * shift, pan1 = -CENTER_HEIGHT * (1.0 - shift) + focus[1] * shift;
     const bloom = this.bloom(phase, t);
     H.curves(bloom);
     this.fly.pose(seconds, ct, st);
