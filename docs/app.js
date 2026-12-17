@@ -17,9 +17,10 @@ const ROSE_SIZE = 0.43, LEAF_COUNT = 26, BREATH = 0.05;
 const BUTTERFLY_SPAN = 1.35, BUTTERFLY_FLAPS = 30;
 
 const CLOSEUP_ZOOM = 2.3, CLOSEUP_TIMES = [0.16, 0.42, 0.62, 0.88], CLOSEUP_SLOWDOWN = 0.62;
-// web: the close-up frames the flower dome (on the rotation axis, so it never drifts) and zooms only
-// until the dome fills ~90% of the shorter side of the screen; CLOSEUP_ZOOM stays the point density
-const FOCUS = [0, 0.5, 0], DOME_SPAN = 5.0, FILL = 0.9, MAX_CLOSEUP = 1.75;
+// web: every bouquet gets the lily close-up: it looks at the upper-front of the flower dome (the spot
+// the Python's hero lily sits in, but on the rotation axis so it never drifts) and zooms until the
+// flowers fill about two thirds of the width (up to the Python's 2.3x on desktop, gentler on phones)
+const FOCUS = [0, 1.0, 0], DOME_SPAN = 5.0, MIN_CLOSEUP = 1.25;
 const CAMERA_TILT = 30.0, CAMERA_DISTANCE = 17.0, VIEW_WIDTH = 6.7, CENTER_HEIGHT = 1.05;
 const FIT_WIDTH = 7.2;      // web: world units kept visible across (a bit over VIEW_WIDTH so phones never clip the wrap)
 const VIEW_HEIGHT = 9.6;    // web: world units kept visible vertically, so wide screens fit the whole bouquet
@@ -1369,7 +1370,8 @@ class Scene {
     this.k = unitPx * VIEW_WIDTH / WIDTH;
     this.cx = width / 2; this.cy = usable / 2;
     this.focal = unitPx * CAMERA_DISTANCE;
-    this.closeZoom = Math.min(MAX_CLOSEUP, Math.max(1.1, FILL * Math.min(width, usable) / unitPx / DOME_SPAN));
+    this.closeZoom = Math.min(CLOSEUP_ZOOM,
+      Math.max(MIN_CLOSEUP, Math.min(0.63 * width, 1.1 * usable) / (unitPx * DOME_SPAN)));
     const size = Math.max(6, Math.round(CHAR_SIZE * this.k));
     ctx.font = `bold ${size}px ${FONT}`;
     this.cellW = Math.max(1, Math.round(ctx.measureText("0").width));
