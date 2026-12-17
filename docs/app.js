@@ -46,23 +46,10 @@ const HUD_COLOR = "rgb(190,190,190)", HUD_DIM = "rgb(130,130,130)";
 const FONT = 'Consolas, "JetBrains Mono", "Courier New", "DejaVu Sans Mono", Menlo, monospace';
 
 const [EMPTY_M, LILY_M, STAMEN_M, ROSE_M, LEAF_M, PAPER_M, RIBBON_M, WING_M, DEW_M] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-const [BREATH_M, DISC_M, SUN_M, DAISY_M, BLOSSOM_M] = [9, 10, 11, 12, 13];
-const TOKENS = [
-  [" ", " ", " "],
-  ["~;", "lily()", "bloom{}lily()"],
-  ["i;", "ij", "01"],
-  ["(;)", "rose()", "rose(){}"],
-  [";,", "leaf;", "leaf()"],
-  [":;", "wrap=", "paper[]="],
-  ["=-", "bow()", "ribbon[]"],
-  ["\\/", "fly()", "morpho{}"],
-  ["o", "o", "@"],
-  [".,", "*.", "gyp*"],
-  [":;", "seed", "seeds[]"],
-  ["~;", "sun()", "sunflower()"],
-  ["~;", "daisy", "daisy()"],
-  ["~;", "bloom", "blossom()"],
-];
+const [BREATH_M, DISC_M, SUN_M, DAISY_M, BLOSSOM_M, TULIP_M, ORCHID_M] = [9, 10, 11, 12, 13, 14, 15];
+// web: each cell shows a character whose density follows the cell's brightness (light -> dense),
+// instead of the Python's code words, so the eye reads the flower and not the text.
+const RAMP = " .:-=+*o%#@";
 
 const TAU = Math.PI * 2;
 const PAPER_GRAIN = 1.5;
@@ -70,9 +57,9 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const DOME = [0, -0.45, 0];
 const KEY_LIGHT = unit([-0.50, 0.68, 0.54]);
 const RIM_LIGHT = unit([0.80, 0.35, 0.10]);
-//               none lily stam rose leaf papr ribn wing dew  brth disc sun  daisy blsm
-const SHINE   = [0, 0.13, 0.25, 0.04, 0.12, 0.10, 0.38, 0.30, 0.20, 0.10, 0.05, 0.12, 0.12, 0.15];
-const AMBIENT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.52, 0.56, 0.56];
+//               none lily stam rose leaf papr ribn wing dew  brth disc sun  daisy blsm tulp orch
+const SHINE   = [0, 0.13, 0.25, 0.04, 0.12, 0.10, 0.38, 0.30, 0.20, 0.10, 0.05, 0.12, 0.12, 0.15, 0.14, 0.16];
+const AMBIENT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62, 0.62, 0.45, 0.52, 0.56, 0.56, 0.52, 0.56];
 const STEPS = 320;
 
 /* ---------------- math helpers ---------------- */
@@ -371,7 +358,9 @@ function arrange(bouquet, rng) {
   for (const s of clear) if (!near(s, fill, bouquet.fillGap)) fill.push(s);
   const breath = [];
   if (bouquet.breath) {
-    for (const s of clear) if (!near(s, fill, bouquet.fillGap * 0.62) && !near(s, breath, 0.17)) breath.push(s);
+    const fillers = bouquet.fill.kind === "none" ? [] : fill;
+    const gap = bouquet.breathGap ?? 0.17;
+    for (const s of clear) if (!near(s, fillers, bouquet.fillGap * 0.62) && !near(s, breath, gap)) breath.push(s);
   }
   return { heroes, fill, breath };
 }
@@ -461,7 +450,8 @@ function roseVisibility(spacing) {
   return out;
 }
 
-function buildLeaves(points, rng, spacing, fillDirs, heroDirs) {
+// hole: the leaf dome is left open around each filler flower (no hole when there are no fillers).
+function buildLeaves(points, rng, spacing, fillDirs, heroDirs, hole = 0.20) {
   const count = trunc(TAU * 2 * 1.56 ** 2 / (1.3 * spacing) ** 2);
   const dirs = [], cols = [], nearest = [];
   for (let i = 0; i < count; i++) {
@@ -476,7 +466,7 @@ function buildLeaves(points, rng, spacing, fillDirs, heroDirs) {
     fillDirs.forEach((r, k) => { const v = dot(d, r); if (v > bestDot) { bestDot = v; best = k; } });
     dirs.push(d); cols.push([c[0] * 0.6, c[1] * 0.6, c[2] * 0.6]); nearest.push(best);
   }
-  const limit = Math.cos(0.20);
+  const limit = hole > 0 ? Math.cos(hole) : Infinity;
   fillDirs.forEach((axis, k) => {
     const pick = [];
     for (let i = 0; i < dirs.length; i++) if (nearest[i] === k && dot(dirs[i], axis) < limit) pick.push(i);
@@ -712,6 +702,38 @@ const DAISY = {
   closed: [10, 5, 0, -5, -10, -14], opened: [[60, 70, 80, 88, 94, 98], [64, 74, 84, 92, 98, 102]],
 };
 
+const TULIP = {
+  material: TULIP_M, petals: 6, length: 0.72, widths: [0.30, 0.28], freckles: [0, 0], dew: 1,
+  shapePow: 1.45, base: 0.05, rise: 1.92, sizes: [0.92, 1.08],
+  palette: [
+    petalPaint([120, 10, 20], [226, 36, 44], [246, 80, 84], 10),     // red
+    petalPaint([150, 50, 90], [246, 120, 170], [255, 182, 212], 10), // pink
+    petalPaint([170, 120, 10], [250, 210, 40], [255, 236, 120], 10), // yellow
+    petalPaint([60, 20, 90], [140, 70, 190], [198, 142, 238], 10),   // purple
+    petalPaint([200, 210, 170], [250, 248, 240], [255, 255, 255], 10), // white
+  ],
+  center: "disc", disc: { radius: 0.07, dome: 0.05, inner: [40, 30, 30], outer: [86, 64, 40], material: STAMEN_M },
+  closed: [6, 2, -2, -6, -10, -12], opened: [[12, 18, 24, 28, 30, 30], [16, 22, 28, 33, 36, 38]],
+};
+const ORCHID = {
+  material: ORCHID_M, petals: 6, length: 0.60, widths: [0.33, 0.15], freckles: [0, 0], dew: 1,
+  shapePow: 1.3, base: 0.07, rise: 1.78, sizes: [0.90, 1.10],
+  palette: [
+    petalPaint([214, 90, 170], [252, 236, 248], [255, 250, 255], 26), // white, pink heart
+    petalPaint([120, 10, 90], [220, 60, 170], [246, 130, 210], 26),   // magenta
+    petalPaint([110, 60, 160], [200, 160, 240], [236, 214, 255], 26), // lilac
+  ],
+  center: "disc", disc: { radius: 0.10, dome: 0.07, inner: [250, 210, 60], outer: [200, 30, 120], material: ORCHID_M },
+  closed: [12, 6, 0, -6, -10, -12], opened: [[60, 72, 82, 90, 96, 100], [64, 76, 86, 94, 100, 104]],
+};
+const OPEN_ROSE = {
+  material: ROSE_M, petals: 8, length: 0.40, widths: [0.22, 0.20], freckles: [0, 0], dew: 1,
+  shapePow: 1.6, base: 0.06, rise: 1.68, sizes: [0.92, 1.08],
+  color: petalPaint([90, 8, 20], [200, 26, 44], [232, 60, 70], 10),
+  center: "disc", disc: { radius: 0.11, dome: 0.10, inner: [70, 4, 14], outer: [150, 16, 32], material: ROSE_M },
+  closed: [4, 0, -4, -8, -12, -14], opened: [[18, 26, 36, 46, 56, 66], [34, 46, 60, 74, 88, 100]],
+};
+
 // Centre disc (sunflower seeds / daisy eye), local frame with the flower axis = +y.
 function discGeometry(disc, spacing) {
   const R = disc.radius, n = Math.max(40, trunc(Math.PI * R * R / (spacing * spacing)));
@@ -726,7 +748,7 @@ function discGeometry(disc, spacing) {
     const grain = 0.80 + 0.20 * (0.5 + 0.5 * Math.sin(i * 2.399));
     color.set([c[0] * grain, c[1] * grain, c[2] * grain], i * 3);
   }
-  return { pos, nrm, color, material: new Int8Array(n).fill(DISC_M) };
+  return { pos, nrm, color, material: new Int8Array(n).fill(disc.material ?? DISC_M) };
 }
 
 class Hero {
@@ -815,7 +837,7 @@ class Hero {
     for (let i = 0; i < ns; i++) for (let j = 0; j < nv; j++) {
       const s = S[i], v = V[j];
       let [shape, lift, tiltV, tiltS] = surface(s, v, width, this.wavePhase, spec.shapePow);
-      let color = spec.color(s, v);
+      let color = this.paint(flower)(s, v);
       if (freckles) {
         let best = 0, peak = 0;
         for (let q = 0; q < freckles; q++) {
@@ -845,7 +867,7 @@ class Hero {
     let idx = 0;
     for (let d = 0; d < drops; d++) {
       const [shape, lift] = surface(atS[d], atV[d], width, this.wavePhase, spec.shapePow);
-      const base = spec.color(atS[d], atV[d]);
+      const base = this.paint(flower)(atS[d], atV[d]);
       for (const [a, b] of disc) {
         const s = clip01(atS[d] + a * radius[d] / spec.length);
         const dome = Math.sqrt(Math.max(1 - a * a - b * b, 0));
@@ -855,6 +877,12 @@ class Hero {
       }
     }
     return p;
+  }
+
+  // Petal colouring: one function, or a palette cycled per flower (mixed tulips, orchids).
+  paint(flower) {
+    const p = this.spec.palette;
+    return p ? p[flower % p.length] : this.spec.color;
   }
 
   part(flower, k, n, material, order) {
@@ -1013,6 +1041,24 @@ const BOUQUETS = {
     fill: { kind: "daisies", flower: DAISY },
     paper: [[228, 198, 152], [112, 82, 48], [246, 230, 200]], ribbon: [[250, 244, 232], [150, 118, 86]],
   },
+  tulips: {
+    label: "Tulips", title: "Mixed tulips", hero: TULIP, seed: 31,
+    rings: [[1, 0, 0], [6, 28, 0], [11, 55, 16], [13, 82, 0]], heroClear: 0.22, fillGap: 0.40, breath: true, breathGap: 0.36,
+    fill: { kind: "none" },
+    paper: [[232, 238, 216], [88, 108, 70], [250, 252, 240]], ribbon: [[255, 222, 232], [170, 100, 120]],
+  },
+  orchids: {
+    label: "Orchids", title: "Orchids", hero: ORCHID, seed: 41,
+    rings: [[3, 20, 30], [7, 54, 0], [8, 80, 22]], heroClear: 0.28, fillGap: 0.36, breath: true, breathGap: 0.40,
+    fill: { kind: "none" },
+    paper: [[226, 214, 242], [96, 72, 130], [255, 255, 255]], ribbon: [[250, 246, 255], [140, 118, 176]],
+  },
+  red: {
+    label: "Red roses", title: "All red roses", hero: OPEN_ROSE, seed: 53,
+    rings: [[3, 24, 30], [6, 62, 0]], heroClear: 0.30, fillGap: 0.40, breath: false,
+    fill: { kind: "roses", palettes: [[[226, 40, 52], [90, 6, 18]], [[196, 24, 48], [70, 4, 16]]], ratio: 0.40 },
+    paper: [[150, 150, 158], [38, 38, 46], [214, 186, 126]], ribbon: [[236, 64, 74], [112, 16, 28]],
+  },
 };
 
 /* ---------------- scene + renderer ---------------- */
@@ -1033,14 +1079,14 @@ class Scene {
     const points = new Points();
     buildPaper(points, spacing * PAPER_GRAIN, ...bouquet.paper);
     buildRibbon(points, coarse / 1.5, ...bouquet.ribbon);
-    buildLeaves(points, rng, spacing, place.fill, place.heroes);
+    buildLeaves(points, rng, spacing, place.fill, place.heroes, bouquet.fill.kind === "none" ? 0 : 0.20);
     if (bouquet.fill.kind === "roses") {
       const kept = roseVisibility(spacing * 1.1), [first, second] = bouquet.fill.palettes;
       for (const axis of place.fill) {
         const [light, dark] = rng.random() < bouquet.fill.ratio ? second : first;
         buildRose(points, axis, light, dark, rng.uniform(0, TAU), spacing * 1.1, place.heroes, kept);
       }
-    } else {
+    } else if (bouquet.fill.kind === "daisies") {
       new Hero(bouquet.fill.flower, place.fill, spacing * 1.1, new Rng(bouquet.seed + 3)).bake(points);
     }
     if (place.breath.length) buildBreath(points, new Rng(bouquet.seed + 4), spacing, place.breath);
@@ -1138,8 +1184,8 @@ class Scene {
   }
 
   buildAtlas(size) {
-    const chars = [...new Set(TOKENS.flat().join(""))].sort();
-    this.blank = chars.indexOf(" ");
+    const chars = [...RAMP];
+    this.blank = 0;
     const cw = this.cellW, ch = this.cellH;
     const c = document.createElement("canvas");
     c.width = cw; c.height = ch;
@@ -1155,7 +1201,6 @@ class Scene {
       for (let i = 0; i < cw * ch; i++) out[i] = Math.round(255 * (CELL_FILL + (1 - CELL_FILL) * data[i * 4] / 255));
       return out;
     });
-    this.tokens = TOKENS.flat().map((t) => [...t].map((x) => chars.indexOf(x)));
   }
 
   trail() {
@@ -1396,11 +1441,10 @@ class Scene {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = r * cols + c, R = color[i * 3], G = color[i * 3 + 1], B = color[i * 3 + 2];
       const light = 0.30 * R + 0.59 * G + 0.11 * B;
+      const top = RAMP.length - 1;
       let char = this.blank;
-      if (light >= 6) {
-        const tok = this.tokens[material[i] * 3 + (light > 52 ? 1 : 0) + (light > 118 ? 1 : 0)];
-        char = tok[(c + 5 * r) % tok.length];
-      }
+      if (material[i] === DEW_M) char = top;   // dew glints get the densest glyph
+      else if (light >= 6) char = Math.max(1, Math.min(top, Math.round((light / 255) ** 0.8 * top)));
       if (char !== this.blank) letters++;
       const glyph = this.atlas[char], ri = R | 0, gi = G | 0, bi = B | 0;
       let base = r * ch * gw + c * cw;
